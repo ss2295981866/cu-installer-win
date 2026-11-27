@@ -1,0 +1,29 @@
+{
+  "files": [
+    {
+      "file_id": 111,
+      "name": "Tarkov Medical Mod",
+      "version": "1.0",
+      "category_id": 3,
+      "category_name": "OPTIONAL",
+      "file_name": "optional-patch.zip",
+      "size": 100,
+      "uploaded_timestamp": 1689000000,
+      "mod_version": "1.0",
+      "is_primary": false
+    },
+    {
+      "file_id": 222,
+      "name": "Tarkov Medical Mod",
+      "version": "1.2",
+      "category_id": 1,
+      "category_name": "MAIN",
+      "file_name": "TarkovMedicalMod-1.2.zip",
+      "size": 200,
+      "uploaded_timestamp": 1690000000,
+      "mod_version": "1.2",
+      "is_primary": true
+    }
+  ],
+  "file_updates": []
+}

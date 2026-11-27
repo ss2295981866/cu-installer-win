@@ -1,0 +1,105 @@
+<c:PageBase x:Class="PageOnline"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:CU">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- 来源切换 -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,10">
+            <StackPanel Orientation="Horizontal">
+                <Button x:Name="BtnSrcCommunity" Style="{StaticResource BtnSmall}"
+                        Content="若白模组网" Click="BtnSrcCommunity_Click" />
+                <Button x:Name="BtnSrcBanana" Style="{StaticResource BtnGhost}"
+                        Content="GameBanana" Margin="8,0,0,0" Click="BtnSrcBanana_Click" />
+                <Button x:Name="BtnSrcNexus" Style="{StaticResource BtnGhost}"
+                        Content="Nexus Mods（需 Key）" Margin="8,0,0,0" Click="BtnSrcNexus_Click" />
+                <Button x:Name="BtnSubmit" Style="{StaticResource BtnGhost}" Content="投稿我的模组"
+                        Margin="8,0,0,0" Visibility="Collapsed" Click="BtnSubmit_Click" />
+            </StackPanel>
+            <TextBlock Style="{StaticResource TxtSub}" Margin="0,6,0,0" FontSize="11"
+                       Text="收录情况：若白模组网（收录 80+ 个，谁都能投稿）· GameBanana 7 个 · Nexus 上百个（需要免费 API Key）。" />
+        </StackPanel>
+
+        <!-- Nexus Key（只在选 Nexus 时出现） -->
+        <c:MyCard x:Name="CardKey" Grid.Row="1" Margin="0,0,0,10" Padding="14" Visibility="Collapsed">
+            <StackPanel>
+                <TextBlock Text="Nexus Mods 账号" Style="{StaticResource TxtH2}" />
+                <TextBlock x:Name="LabKeyState" Style="{StaticResource TxtSub}" Margin="0,4,0,0" />
+                <Grid Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <PasswordBox x:Name="TxtKey" Grid.Column="0" Height="30" VerticalContentAlignment="Center"
+                                 Padding="8,0" FontFamily="{DynamicResource FontMain}" />
+                    <Button x:Name="BtnSaveKey" Grid.Column="1" Style="{StaticResource BtnNormal}"
+                            Content="保存并连接" Margin="8,0,0,0" Click="BtnSaveKey_Click" />
+                    <Button x:Name="BtnClearKey" Grid.Column="2" Style="{StaticResource BtnGhost}"
+                            Content="清除" Click="BtnClearKey_Click" />
+                    <Button x:Name="BtnGetKey" Grid.Column="3" Style="{StaticResource BtnGhost}"
+                            Content="怎么获取 Key" Click="BtnGetKey_Click" />
+                </Grid>
+                <TextBlock Style="{StaticResource TxtSub}" Margin="0,8,0,0" TextWrapping="Wrap"
+                           Text="Key 只存在本机（DPAPI 加密），不会上传。注意：Nexus 免费账号不能用 API 直连下载（官方限制），工具会帮你打开网页；Premium 账号才能一键下载安装。想免账号直连下载，用左边的 GameBanana。" />
+            </StackPanel>
+        </c:MyCard>
+
+        <!-- 工具栏 -->
+        <Grid Grid.Row="2" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="BtnLatest" Grid.Column="0" Style="{StaticResource BtnSmall}"
+                    Content="最新发布" Click="BtnLatest_Click" />
+            <Button x:Name="BtnTrending" Grid.Column="1" Style="{StaticResource BtnGhost}"
+                    Content="热门" Margin="6,0,0,0" Click="BtnTrending_Click" />
+            <Button x:Name="BtnUpdated" Grid.Column="2" Style="{StaticResource BtnGhost}"
+                    Content="最近更新" Margin="6,0,0,0" Click="BtnUpdated_Click" />
+            <Grid Grid.Column="3" Margin="10,0,0,0">
+                <TextBox x:Name="TxtSearch" Style="{StaticResource InputBox}" VerticalContentAlignment="Center" />
+                <TextBlock x:Name="LabSearchHint" Text="输入关键词后点「搜索」（先用键盘找也可以）" Margin="11,0,0,0" FontSize="12"
+                           VerticalAlignment="Center" IsHitTestVisible="False"
+                           Foreground="{DynamicResource BrushSub}" />
+            </Grid>
+            <Button x:Name="BtnSearch" Grid.Column="4" Style="{StaticResource BtnNormal}"
+                    Content="搜索" Margin="8,0,0,0" Click="BtnSearch_Click" />
+            <Button x:Name="BtnReload" Grid.Column="5" Style="{StaticResource BtnNormal}"
+                    Content="刷新" Margin="6,0,0,0" Click="BtnReload_Click" />
+            <Button x:Name="BtnSite" Grid.Column="6" Style="{StaticResource BtnGhost}"
+                    Content="打开网页" Click="BtnSite_Click" />
+        </Grid>
+
+        <StackPanel Grid.Row="3" Margin="0,0,0,8">
+            <TextBlock x:Name="LabStatus" Style="{StaticResource TxtSub}" />
+            <StackPanel x:Name="FilterBar" Orientation="Horizontal" Margin="0,6,0,0" />
+        </StackPanel>
+
+        <Grid Grid.Row="4">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="ListMods" />
+            </ScrollViewer>
+            <StackPanel x:Name="PanelEmpty" VerticalAlignment="Center" HorizontalAlignment="Center"
+                        Visibility="Collapsed">
+                <TextBlock x:Name="LabEmptyTitle" FontSize="14" HorizontalAlignment="Center"
+                           Foreground="{DynamicResource BrushSub}" />
+                <TextBlock x:Name="LabEmptyHint" Style="{StaticResource TxtSub}" Margin="0,6,0,0"
+                           HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="500" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</c:PageBase>

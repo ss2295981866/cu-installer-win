@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "name": "CU 模组索引（示例）",
+  "updated": "2026-11-28T12:00:00Z",
+  "submit_url": "https://example.com/cu/submit",
+  "mods": [
+    {
+      "id": "visible-hazards",
+      "name": "未知伤亡 · 可见陷阱",
+      "version": "0.2.9",
+      "author": "humanresistor",
+      "summary": "陷阱和敌人被灌木/干草堆/尸体挡住时，把它们的层级抬到遮挡物之上",
+      "category": "插件",
+      "page": "https://github.com/humanresistor/CasualtiesUnknown-VisibleHazards",
+      "download": "https://github.com/humanresistor/CasualtiesUnknown-VisibleHazards/releases/latest/download/VisibleHazards.dll",
+      "mirrors": [
+        "https://cdn.example.com/cu/VisibleHazards.dll"
+      ],
+      "sha256": "",
+      "size": 28160,
+      "updated": "2026-11-28",
+      "release_date": "2026-11-27",
+      "compat": [
+        "release"
+      ],
+      "tags": [
+        "可玩性",
+        "BepInEx"
+      ]
+    },
+    {
+      "id": "custom-structures",
+      "name": "自定义建筑支持",
+      "version": "v1.4.0",
+      "author": "jimmyking9999999",
+      "summary": "让 BepInEx 支持玩家自建结构加载（试玩版 7.0.1 用）",
+      "category": "框架",
+      "page": "https://github.com/jimmyking9999999/CU-Custom-Structures",
+      "download": "https://github.com/jimmyking9999999/CU-Custom-Structures/releases/download/v1.4.0/Custom.Structures.zip",
+      "mirrors": [],
+      "sha256": "",
+      "size": 971442,
+      "updated": "2026-11-26",
+      "release_date": "2026-11-26",
+      "compat": [
+        "demo-7.0.1"
+      ],
+      "tags": [
+        "框架"
+      ]
+    },
+    {
+      "id": "unknown-compat-mod",
+      "name": "兼容性待确认的模组",
+      "version": "0.1.0",
+      "author": "someone",
+      "summary": "展示 compat=unknown 的显示效果",
+      "category": "插件",
+      "page": "https://example.com/mod",
+      "download": "https://example.com/files/mod.zip",
+      "mirrors": [],
+      "sha256": "",
+      "size": 10240,
+      "updated": "2026-11-20",
+      "compat": [
+        "unknown"
+      ],
+      "tags": []
+    },
+    {
+      "id": "bad-entry-no-url",
+      "name": "这条会被客户端跳过（没有下载地址）",
+      "version": "0.0.1"
+    }
+  ]
+}

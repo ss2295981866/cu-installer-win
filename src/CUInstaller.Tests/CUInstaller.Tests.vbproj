@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{2B9C3D14-5E6F-4A70-9B21-77C3E5A1D002}</ProjectGuid>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>CU</RootNamespace>
+    <AssemblyName>CUInstaller.Tests</AssemblyName>
+    <TargetFrameworkVersion>v4.7.1</TargetFrameworkVersion>
+    <OptionExplicit>On</OptionExplicit>
+    <OptionCompare>Binary</OptionCompare>
+    <OptionStrict>On</OptionStrict>
+    <OptionInfer>On</OptionInfer>
+    <StartupObject>CU.TestProgram</StartupObject>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DebugType>full</DebugType>
+    <OutputPath>bin\Debug\</OutputPath>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Xml" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Security" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+  </ItemGroup>
+  <ItemGroup>
+    <Import Include="System" />
+    <Import Include="System.Collections" />
+    <Import Include="System.Collections.Generic" />
+    <Import Include="System.Diagnostics" />
+    <Import Include="System.Linq" />
+    <Import Include="System.Text" />
+    <Import Include="System.Threading.Tasks" />
+    <Import Include="Microsoft.VisualBasic" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="TestProgram.vb" />
+    <Compile Include="..\CUInstaller\Modules\ModBase.vb">
+      <Link>Modules\ModBase.vb</Link>
+    </Compile>
+    <Compile Include="..\CUInstaller\Modules\ModConfig.vb">
+      <Link>Modules\ModConfig.vb</Link>
+    </Compile>
+    <Compile Include="..\CUInstaller\Modules\ModJson.vb">
+      <Link>Modules\ModJson.vb</Link>
+    </Compile>
+    <Compile Include="..\CUInstaller\Modules\ModGame.vb">
+      <Link>Modules\ModGame.vb</Link>
+    </Compile>
+    <Compile Include="..\CUInstaller\Modules\ModBepInEx.vb">
+      <Link>Modules\ModBepInEx.vb</Link>
+    </Compile>
+    <Compile Include="..\CUInstaller\Modules\ModPlugins.vb">
+      <Link>Modules\ModPlugins.vb</Link>
+    </Compile>
+    <Compile Include="..\CUInstaller\Modules\ModLang.vb">
+      <Link>Modules\ModLang.vb</Link>
+    </Compile>
+    <Compile Include="..\CUInstaller\Modules\ModSave.vb">
+      <Link>Modules\ModSave.vb</Link>
+    </Compile>
+    <Compile Include="..\CUInstaller\Modules\ModLog.vb">
+      <Link>Modules\ModLog.vb</Link>
+    </Compile>
+    <Compile Include="..\CUInstaller\Modules\ModTheme.vb">
+      <Link>Modules\ModTheme.vb</Link>
+    </Compile>
+    <Compile Include="..\CUInstaller\Modules\ModMain.vb">
+      <Link>Modules\ModMain.vb</Link>
+    </Compile>
+    <Compile Include="..\CUInstaller\Modules\ModNexus.vb">
+      <Link>Modules\ModNexus.vb</Link>
+    </Compile>
+    <Compile Include="..\CUInstaller\Modules\ModBanana.vb">
+      <Link>Modules\ModBanana.vb</Link>
+    </Compile>
+    <Compile Include="..\CUInstaller\Modules\ModOnline.vb">
+      <Link>Modules\ModOnline.vb</Link>
+    </Compile>
+    <Compile Include="..\CUInstaller\Modules\ModArchive.vb">
+      <Link>Modules\ModArchive.vb</Link>
+    </Compile>
+    <Compile Include="..\CUInstaller\Modules\ModGitHub.vb">
+      <Link>Modules\ModGitHub.vb</Link>
+    </Compile>
+    <Compile Include="..\CUInstaller\Modules\ModCommunity.vb">
+      <Link>Modules\ModCommunity.vb</Link>
+    </Compile>
+    <Compile Include="..\CUInstaller\Modules\ModDrop.vb">
+      <Link>Modules\ModDrop.vb</Link>
+    </Compile>
+    <Compile Include="..\CUInstaller\Modules\ModInstalls.vb">
+      <Link>Modules\ModInstalls.vb</Link>
+    </Compile>
+    <Compile Include="..\CUInstaller\Modules\ModUpdates.vb">
+      <Link>Modules\ModUpdates.vb</Link>
+    </Compile>
+    <Compile Include="..\CUInstaller\Modules\ModUpdater.vb">
+      <Link>Modules\ModUpdater.vb</Link>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="fixtures\*.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\CUInstaller\Resources\bepinex.zip">
+      <Link>Resources\bepinex.zip</Link>
+      <LogicalName>CU.Resources.bepinex.zip</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.VisualBasic.targets" />
+</Project>

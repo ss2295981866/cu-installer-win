@@ -1,0 +1,271 @@
+Imports System.Windows
+Imports System.Windows.Controls
+Imports System.Windows.Media
+
+Public Class PageSetup
+
+    Private _ready As Boolean = False
+
+    Public Overrides ReadOnly Property Title As String
+        Get
+            Return "设置"
+        End Get
+    End Property
+
+    Public Sub New()
+        InitializeComponent()
+        CmbTheme.Items.Clear()
+        CmbTheme.Items.Add("跟随系统")
+        CmbTheme.Items.Add("浅色")
+        CmbTheme.Items.Add("深色")
+        CmbTheme.SelectedIndex = 0
+        _ready = True
+    End Sub
+
+    Public Overrides Sub RefreshPage()
+        _ready = False
+        Try
+            Dim t As String = If(ModMain.Config IsNot Nothing, ModMain.Config.Theme, "auto")
+            Select Case t.ToLowerInvariant()
+                Case "light"
+                    CmbTheme.SelectedIndex = 1
+                Case "dark"
+                    CmbTheme.SelectedIndex = 2
+                Case Else
+                    CmbTheme.SelectedIndex = 0
+            End Select
+            If ModMain.Config IsNot Nothing Then
+                If ChkRunAsAdmin IsNot Nothing Then ChkRunAsAdmin.IsChecked = ModMain.Config.RunAsAdmin
+                If LabAdminState IsNot Nothing Then
+                    If ModBase.IsElevated() Then
+                        LabAdminState.Text = "当前：已以管理员身份运行"
+                        LabAdminState.Foreground = CType(Application.Current.Resources("BrushOk"), Brush)
+                    Else
+                        LabAdminState.Text = "当前：普通权限运行（如果游戏装在 Program Files，可能写不进去）"
+                        LabAdminState.Foreground = CType(Application.Current.Resources("BrushWarn"), Brush)
+                    End If
+                End If
+            End If
+        Catch ex As Exception
+        End Try
+        _ready = True
+        BuildPaths()
+        LabAbout.Text = "CU Installer v" & AppVersion & vbCrLf & "作者　若白令狐"
+    End Sub
+
+    Private Sub BuildPaths()
+        Dim sp As New StackPanel()
+        AddPathRow(sp, "游戏目录", If(ModMain.Game IsNot Nothing AndAlso ModMain.Game.HasDir, ModMain.Game.Dir, "（未选择）"))
+        AddPathRow(sp, "BepInEx", If(ModMain.Game IsNot Nothing AndAlso ModMain.Game.HasDir, ModMain.Game.BepInExDir, "（未选择）"))
+        AddPathRow(sp, "数据目录", ModBase.DataDir())
+        AddPathRow(sp, "备份目录", ModBase.BackupDir())
+        PathList.Content = sp
+    End Sub
+
+    Private Sub AddPathRow(parent As StackPanel, label As String, value As String)
+        Dim g As New Grid()
+        g.Margin = New Thickness(0, 0, 0, 4)
+        g.ColumnDefinitions.Add(New ColumnDefinition With {.Width = New GridLength(84)})
+        g.ColumnDefinitions.Add(New ColumnDefinition With {.Width = New GridLength(1, GridUnitType.Star)})
+        g.ColumnDefinitions.Add(New ColumnDefinition With {.Width = GridLength.Auto})
+
+        Dim lb As New TextBlock()
+        lb.Text = label
+        lb.FontSize = 12
+        lb.VerticalAlignment = VerticalAlignment.Center
+        lb.SetResourceReference(TextBlock.ForegroundProperty, "BrushSub")
+        g.Children.Add(lb)
+
+        Dim tb As New TextBlock()
+        tb.Text = value
+        tb.FontSize = 12
+        tb.TextTrimming = TextTrimming.CharacterEllipsis
+        tb.VerticalAlignment = VerticalAlignment.Center
+        tb.ToolTip = value
+        Grid.SetColumn(tb, 1)
+        g.Children.Add(tb)
+
+        Dim btn As New Button()
+        btn.Content = "打开"
+        btn.Style = CType(Application.Current.Resources("BtnGhost"), Style)
+        btn.Tag = value
+        AddHandler btn.Click,
+            Sub(s As Object, e As RoutedEventArgs)
+                Dim b As Button = TryCast(s, Button)
+                If b Is Nothing Then Return
+                ModBase.OpenInExplorer(If(b.Tag Is Nothing, "", b.Tag.ToString()))
+            End Sub
+        Grid.SetColumn(btn, 2)
+        g.Children.Add(btn)
+        parent.Children.Add(g)
+    End Sub
+
+    Private Sub CmbTheme_SelectionChanged(sender As Object, e As SelectionChangedEventArgs)
+        If Not _ready Then Return
+        Dim t As String = "auto"
+        Select Case CmbTheme.SelectedIndex
+            Case 1
+                t = "light"
+            Case 2
+                t = "dark"
+        End Select
+        Try
+            If ModMain.Config Is Nothing Then Return
+            ModMain.Config.Theme = t
+            ModMain.SaveConfig()
+            ModTheme.Apply(t)
+            MyHint.Show("已切换主题")
+        Catch ex As Exception
+            ShowError("切换主题失败", ex)
+        End Try
+    End Sub
+
+    Private Sub OpenDataDir(sender As Object, e As RoutedEventArgs)
+        ModBase.OpenInExplorer(ModBase.DataDir())
+    End Sub
+
+    Private Sub OpenAppLog(sender As Object, e As RoutedEventArgs)
+        ModBase.OpenInExplorer(ModBase.LogDir())
+    End Sub
+
+    ''' <summary>作者主页（想换成别的地址改这里）。</summary>
+    Private Const AuthorHomeUrl As String = "https://b23.tv/Gtdt3jP"
+
+    Private Sub OpenAuthorHome(sender As Object, e As RoutedEventArgs)
+        Try
+            Process.Start(New ProcessStartInfo(AuthorHomeUrl) With {.UseShellExecute = True})
+        Catch ex As Exception
+            ShowError("打开作者主页失败：" & AuthorHomeUrl, ex)
+        End Try
+    End Sub
+
+    ''' <summary>爱发电主页（赞助作者用）。</summary>
+    Private Const AfdianUrl As String = "https://afdian.com/a/rblh2295981866"
+
+    Private Sub OpenAfdian(sender As Object, e As RoutedEventArgs)
+        Try
+            Process.Start(New ProcessStartInfo(AfdianUrl) With {.UseShellExecute = True})
+            MyHint.Show("已在浏览器打开爱发电页面", "ok")
+        Catch ex As Exception
+            ShowError("打开爱发电页面失败：" & AfdianUrl, ex)
+        End Try
+    End Sub
+
+    ''' <summary>把自身哈希摊给用户看——怀疑被掉包或被误报时用得上。</summary>
+    Private Sub ShowSignatureInfo(sender As Object, e As RoutedEventArgs)
+        Try
+            Dim exePath As String = System.Reflection.Assembly.GetExecutingAssembly().Location
+            Dim hash As String = ModBase.FileSha256(exePath)
+            Dim sb As New Text.StringBuilder()
+            sb.AppendLine("版本：v" & AppVersion)
+            sb.AppendLine("发行/维护：若白令狐")
+            sb.AppendLine("SHA256：" & If(hash.Length > 0, GroupHash(hash), "计算失败"))
+            sb.AppendLine("文件：" & exePath)
+            sb.AppendLine()
+            sb.AppendLine("和发布页的 SHA256SUMS.txt 对一下，一致就说明没被改动。")
+            MyMsg.Info(FormMain.Current, "本程序的文件 SHA256", sb.ToString())
+            If hash.Length > 0 Then
+                Try
+                    Clipboard.SetText(hash)
+                    MyHint.Show("SHA256 已复制到剪贴板", "ok")
+                Catch ex As Exception
+                End Try
+            End If
+        Catch ex As Exception
+            ShowError("读取文件哈希失败", ex)
+        End Try
+    End Sub
+
+    ''' <summary>哈希太长了，按 8 位一组显示；复制到剪贴板的仍是完整串。</summary>
+    Private Function GroupHash(hash As String) As String
+        If String.IsNullOrEmpty(hash) Then Return ""
+        Dim sb As New Text.StringBuilder()
+        For i As Integer = 0 To hash.Length - 1
+            sb.Append(hash(i))
+            If (i + 1) Mod 8 = 0 AndAlso i + 1 < hash.Length Then sb.Append(" "c)
+        Next
+        Return sb.ToString()
+    End Function
+
+    Private Sub ChkRunAsAdmin_Changed(sender As Object, e As RoutedEventArgs)
+        If Not _ready Then Return
+        Try
+            If ModMain.Config Is Nothing Then Return
+            ModMain.Config.RunAsAdmin = If(ChkRunAsAdmin.IsChecked, False)
+            ModMain.SaveConfig()
+            If ModMain.Config.RunAsAdmin AndAlso Not ModBase.IsElevated() Then
+                MyHint.Show("已保存，下次启动会请求管理员权限", "ok")
+            Else
+                MyHint.Show("已保存", "ok")
+            End If
+        Catch ex As Exception
+            ShowError("保存权限设置失败", ex)
+        End Try
+    End Sub
+
+    Private Sub RestartAsAdmin(sender As Object, e As RoutedEventArgs)
+        If ModBase.IsElevated() Then
+            MyMsg.Info(FormMain.Current, "已经是管理员", "当前就是以管理员身份运行的，不需要再提权。")
+            Return
+        End If
+        If Not MyMsg.Confirm(FormMain.Current, "以管理员身份重启",
+                             "会关闭当前窗口并弹出 UAC 确认，确认后以管理员权限重新打开。" & vbCrLf &
+                             "注意：管理员运行时从资源管理器拖文件可能被系统拦截，用「导入模组」即可。", "重启", "取消") Then Return
+        Try
+            If ModMain.Config IsNot Nothing Then
+                ModMain.Config.RunAsAdmin = True
+                ModMain.SaveConfig()
+            End If
+            If ModBase.RelaunchElevated("") Then
+                Application.Current.Shutdown()
+            Else
+                MyMsg.Info(FormMain.Current, "没有提权成功", "可能你在 UAC 里点了「否」。可以再试一次，或右键 exe → 以管理员身份运行。")
+            End If
+        Catch ex As Exception
+            ShowError("提权重启失败", ex)
+        End Try
+    End Sub
+
+    Private Sub OpenNotice(sender As Object, e As RoutedEventArgs)
+        OpenResourceFile("NOTICE.txt")
+    End Sub
+
+    Private Sub OpenBepLicence(sender As Object, e As RoutedEventArgs)
+        OpenResourceFile("LICENCE-BepInEx.txt")
+    End Sub
+
+    Private Sub OpenPclLicence(sender As Object, e As RoutedEventArgs)
+        OpenResourceFile("LICENCE-PCL.txt")
+    End Sub
+
+    Private Sub OpenResourceFile(name As String)
+        Dim p As String = IO.Path.Combine(IO.Path.Combine(ModBase.AppDir(), "Resources"), name)
+        If IO.File.Exists(p) Then
+            ModBase.OpenInExplorer(p)
+        Else
+            Dim p2 As String = IO.Path.Combine(ModBase.AppDir(), name)
+            If IO.File.Exists(p2) Then
+                ModBase.OpenInExplorer(p2)
+            Else
+                MyMsg.Info(FormMain.Current, "找不到文件", "没有找到 " & name & "，可能安装包不完整。" & vbCrLf & "预期位置：" & p)
+            End If
+        End If
+    End Sub
+
+    Private Sub ResetConfig(sender As Object, e As RoutedEventArgs)
+        If Not MyMsg.Confirm(FormMain.Current, "清空设置", "会恢复默认设置（游戏目录需要重新选）。" & vbCrLf &
+                             "游戏文件、模组、存档备份都不会动。继续吗？", "清空", "取消", MyMsg.MsgKind.Warning) Then Return
+        Try
+            IO.File.Delete(ModConfig.ConfigPath())
+        Catch ex As Exception
+        End Try
+        ModMain.Config = New ModConfig()
+        ModMain.Config.Save()
+        ModMain.SetGameDir("", False)
+        ModTheme.Apply("auto")
+        RefreshPage()
+        FormMain.Current.RefreshAll()
+        MyHint.Show("设置已重置", "ok")
+    End Sub
+
+End Class

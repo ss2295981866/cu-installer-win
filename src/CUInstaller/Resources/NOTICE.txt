@@ -1,0 +1,35 @@
+﻿CU Installer · 声明与第三方组件
+========================================
+
+【本项目许可】
+- 代码：MIT（见 LICENSE）。可自由使用、修改、再分发，需保留版权声明与许可文本。
+- 名称、图标、作者署名（若白令狐）不在 MIT 授权内：二次分发请改名，勿让人误以为官方版。
+- 本项目与《Casualties: Unknown》开发商/发行商无关联，是非官方社区工具，不使用游戏素材。
+
+【第三方组件】
+1) BepInEx 5.4.23.6 (win_x64) —— LGPL-2.1
+   许可全文：Resources\LICENCE-BepInEx.txt
+   来源源码：https://github.com/BepInEx/BepInEx/tree/v5.4.23.6
+   分发方式：官方原始 zip，未修改；以独立文件 Resources\bepinex.zip 提供，可直接替换。
+   注：若你修改了 BepInEx，修改部分需按 LGPL-2.1 开源。
+
+2) Plain Craft Launcher (PCL) —— 界面范式参考，未包含任何代码
+   作者 龙腾猫跃 · https://github.com/Meloong-Git/PCL
+
+3) .NET Framework 4.7.1 —— 使用系统自带运行时，不随包分发。
+
+【在线服务】
+- GameBanana（gamebanana.com/apiv11）：免账号只读接口
+- Nexus Mods（api.nexusmods.com/v1）：需用户自己的 API Key，仅保存在本机（DPAPI 加密）
+- GitHub：公开 API 与 Release 下载
+- 社区索引：https://rblh.cn/cu/mods.json
+模组与语言包的版权归各自作者，本工具不打包、不重新分发，只从原作者地址下载。
+
+【游戏本体】
+不含游戏本体，不提供游戏下载源。
+
+【数据与隐私】
+不收集任何数据，无遥测。本地写入位置与联网域名清单见 docs\隐私与联网说明.md。
+
+【免责声明】
+按「现状」提供，不对存档丢失、模组兼容、封号等后果负责。请自行备份存档。

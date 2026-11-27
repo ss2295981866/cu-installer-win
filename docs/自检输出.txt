@@ -1,0 +1,203 @@
+CU Installer 模块自检
+测试游戏目录：<repo>\_testgame\Casualties Unknown
+目录可用：True
+
+[0] 环境写权限探针
+      <user>\AppData\Local\Temp\cu-probe-bb4454  目录=False 文件=False 改名=False 删除=False [UnauthorizedAccessException]
+      <repo>\src\CUInstaller.Tests\bin\Debug\cu-probe  目录=True 文件=True 改名=True 删除=True
+      <repo>\src\CUInstaller.Tests\bin\Debug\CUInstallerData\cu-probe  目录=True 文件=True 改名=True 删除=True
+      <repo>\_testgame\cu-probe  目录=True 文件=True 改名=True 删除=True
+[1] 版本比较（必须比到 4 段）
+  [PASS] 5.4.23.5 < 5.4.23.6  (返回 -1)
+  [PASS] 5.4.23.6 = 5.4.23.6
+  [PASS] 5.4.23 = 5.4.23.0
+  [PASS] 5.4.24 > 5.4.23.6
+  [PASS] v5.4.23.6 前缀可识别
+  [PASS] 识别已安装 BepInEx  (core\BepInEx.dll)
+  [PASS] 读出 .cu_version = 5.4.23.5  (读到 5.4.23.5)
+  [PASS] 判定为「可更新」  (Outdated)
+[2] 语言包 JSON 校验
+  [PASS] 合法对象可解析  (条目 2)
+  [PASS] 条目数正确  (2)
+  [PASS] 坏 JSON 被拒  (原因：对象没有结尾)
+  [PASS] BOM 可处理
+  [PASS] 数字/布尔/嵌套  (条目 2)
+[3] 模组扫描与开关（可逆、过滤假 dll）
+  [PASS] readme.txt 被过滤
+  [PASS] xxx.txt.dll 被过滤
+  [PASS] 正常 dll 被识别
+  [PASS] 禁用 dll 被识别
+  [PASS] 扫描能返回条目  (实际 9)
+  [PASS] CHANGELOG.txt.dll.disabled 不出现在列表
+  [PASS] 空文件夹视为未启用
+  [PASS] 文件夹模组识别 dll 数
+  [PASS] 同目录改名探针  (正常)
+  [PASS] 禁用后改名 .disabled  (QuickSave.dll.disabled)
+  [PASS] 重新启用可逆
+  [PASS] 禁用目标名 = *.dll.disabled  (<repo>\_testgame\Casualties Unknown\BepInEx\plugins\QuickSave.dll.disabled)
+  [PASS] 启用目标名去掉 .disabled  (<repo>\_testgame\Casualties Unknown\BepInEx\plugins\QuickSave.dll)
+  [PASS] 文件夹禁用目标名  (<repo>\_testgame\Casualties Unknown\BepInEx\plugins\ModFolder.disabled)
+  [PASS] 切换前内部 dll 是生效的  (<repo>\_testgame\Casualties Unknown\BepInEx\plugins\ModFolder\ModFolder.dll)
+  [PASS] 文件夹已改名 .disabled  (ModFolder.disabled)
+  [PASS] 内部 dll 也改成了 .disabled
+  [PASS] 启用后文件夹名恢复
+  [PASS] 启用后内部 dll 恢复
+[4] 语言包扫描
+  [PASS] 扫到 2 个 json  (实际 2)
+  [PASS] 正常语言包 120 条  (120)
+  [PASS] 坏语言包被标记  (对象没有结尾)
+[5] 存档备份 / 恢复
+  [PASS] 备份文件已生成  (20261128_041023.zip)
+  [PASS] 备份含 slots
+  [PASS] 备注写进 .note
+  [PASS] 恢复后内容一致  (SLOT-ONE-SAVE
+)
+  [PASS] 删除备份
+[6] 运行日志解析与翻译
+  [PASS] 能读到日志
+  [PASS] 已加载插件 = 4  (4)
+  [PASS] 错误 = 2  (2)
+  [PASS] 警告 = 5  (5)
+  [PASS] 缺翻译计数 = 28  (28)
+  [PASS] 补丁失败翻译  (补丁失败：目标方法不存在（模组与游戏版本不匹配）)
+  [PASS] 缺翻译条目翻译  (缺少翻译条目：uiWidget1（语言包 chinese 未覆盖）)
+  [PASS] 缺依赖翻译  (无法加载 [MultiLimb]：缺少依赖 HarmonyLib)
+  [PASS] 未匹配行原样返回  (completely unknown line here)
+  [PASS] 去时间戳 + 补丁成功  (补丁注入成功：PlayerUpdate.Update)
+  [PASS] 连续重复合并为 3 次
+  [PASS] 「只看错误」只留警告/错误  (剩 5 条)
+  [PASS] 「折叠缺翻译」去掉噪音  (剩 20 条)
+  [PASS] 导出日志文件  (3.7 KB)
+[7] BepInEx 安装（解压内置 5.4.23.6）
+  [PASS] 空目录判定为未安装
+  [PASS] 解压条目数 > 20  (22 个)
+  [PASS] winhttp.dll 存在
+  [PASS] doorstop_config.ini 存在
+  [PASS] BepInEx/core/BepInEx.dll 存在
+  [PASS] 0Harmony.dll 存在
+  [PASS] 版本标记写入 5.4.23.6  (5.4.23.6)
+  [PASS] 装完判定为最新  (Latest)
+  [PASS] core 文件数 >= 18  (18)
+[8] 程序日志写入（出错时能留证据）
+  [PASS] 日志文件已生成  (<repo>\src\CUInstaller.Tests\bin\Debug\CUInstallerData\logs\app-20261128.log)
+  [PASS] 日志内容可读回
+[9] GameBanana 解析（免账号源，样本来自真实接口）
+  [PASS] 解析出模组列表  (7 个)
+  [PASS] 名字非空  (Old Moodles Reused)
+  [PASS] ID 非空  (728109)
+  [PASS] 页面链接指向 gamebanana  (https://gamebanana.com/mods/728109)
+  [PASS] 作者与分类已解析  (Electrodynamite12 / Other/Misc)
+  [PASS] 更新时间可格式化  (2026-11-09)
+  [PASS] 能识别有文件的模组  (7 个有文件)
+  [PASS] 解析出可下载文件  (1 个)
+  [PASS] 下载直链是 https  (https://gamebanana.com/dl/1882010)
+  [PASS] 文件大小 > 0  (61362)
+  [PASS] 读到扫描状态  (done / clean)
+  [PASS] 挑文件返回第一个
+  [PASS] 读到总数 7  (7)
+  [PASS] 标记为已加载完
+  [PASS] 搜索结果能解析  (1 条)
+  [PASS] 搜索命中名称含关键词  (PROSTHETICS)
+[10] Nexus 解析（需 Key 的源）
+  [PASS] 解析出 2 个模组  (2)
+  [PASS] ID / 名字  (415 Tarkov Medical Mod)
+  [PASS] 下载数 / 点赞  (1000 / 42)
+  [PASS] 页面链接按游戏域名拼  (https://www.nexusmods.com/scavprototype/mods/415)
+  [PASS] 成人内容标记
+  [PASS] 解析出 2 个文件  (2)
+  [PASS] 主文件优先（222）  (222)
+  [PASS] 文件大小（KB）  (200)
+  [PASS] 解析下载直链  (https://cf-files.nexusmods.com/cdn/3905/415/TarkovMedicalMod-1.2.zip?ex=1690000000&md5=abc)
+[11] 下载包安装（两种打包方式 + 越界防护）
+  [PASS] 识别为游戏根目录结构  (GameRootLayout)
+  [PASS] dll 落到 BepInEx\plugins
+  [PASS] 无关目录被跳过
+  [PASS] 识别为 plugins 子文件夹  (PluginFiles)
+  [PASS] 装进以模组名命名的文件夹  (<repo>\src\CUInstaller.Tests\bin\Debug\selftest-archive\game\BepInEx\plugins\散装模组)
+  [PASS] 顶层目录被剥掉
+  [PASS] 子目录结构保留
+  [PASS] txt 不会被当模组搬进去
+  [PASS] 越界路径被拒绝
+  [PASS] zip 安装成功  (1)
+  [PASS] 文件名清洗  (a b c d e f g h i)
+[12] Nexus API Key 存取（只存本机）
+  [PASS] 保存后能读回
+  [PASS] 落盘不是明文（DPAPI 生效）  (已加密)
+  [PASS] 清除后为空
+[13] 社区索引解析（自建站协议）
+  [PASS] schema = 1  (1)
+  [PASS] 有名字与投稿地址  (CU 模组索引（示例）)
+  [PASS] 跳过没有下载地址的条目（4 条里 3 条可装）  (实际 3)
+  [PASS] id 正确  (visible-hazards)
+  [PASS] 有下载地址  (https://github.com/humanresistor/CasualtiesUnknown-VisibleHazards/releases/latest/download/VisibleHazards.dll)
+  [PASS] 镜像被读到  (1)
+  [PASS] 标签被读到  (2)
+  [PASS] compat 被解析  (release)
+  [PASS] release_date 被解析  (2026-11-27)
+  [PASS] 大小被读到  (28160)
+  [PASS] 坏 JSON 被拒绝
+  [PASS] 版本过高被拒绝
+[14] 文件哈希校验与文件名解析
+  [PASS] 正确哈希通过  (3a831a75ff4a…)
+  [PASS] 错误哈希不通过
+  [PASS] 没给哈希就跳过校验
+  [PASS] 从 URL 取文件名  (Name V1.zip)
+  [PASS] URL 没文件名时兜底  (下载的模组)
+[15] 拖放安装路由（zip / dll / 文件夹 / json / 其它）
+  [PASS] dll 计入插件文件  (1)
+  [PASS] 压缩包计入 1 个  (1)
+  [PASS] 文件夹计入 2 个  (2)
+  [PASS] json 交给语言包流程  (1)
+  [PASS] txt 被跳过  (notes.txt（不支持的类型 .txt，模组请用 dll 或 zip）)
+  [PASS] 总安装数 4  (4)
+  [PASS] 散装 dll 进了 plugins
+  [PASS] zip 里的 dll 铺到了根结构
+  [PASS] 带结构的文件夹按根铺开
+  [PASS] 普通文件夹整体拷进 plugins
+  [PASS] 不支持的路径会被忽略
+  [PASS] 没选目录时报错
+[16] 文件夹模组：禁用必须连内部 dll 一起改名
+  [PASS] 找到三个文件夹条目  (3)
+  [PASS] A 生效且数到 2 个 dll（含子目录）  (2)
+  [PASS] B 视为已禁用（只有 .disabled）  (1)
+  [PASS] C 识别为空文件夹
+  [PASS] CountDll 不把 .disabled 算进去
+  [PASS] CountDisabledDll 数得对
+  [PASS] A 文件夹改名  (ModA.disabled)
+  [PASS] A 顶层 dll 改名
+  [PASS] A 子目录 dll 也改名
+  [PASS] 禁用后目录里没有生效中的 dll  (残留 0)
+  [PASS] 重新扫描 A 是已禁用
+  [PASS] A 文件夹名恢复
+  [PASS] A 顶层 dll 恢复
+  [PASS] A 子目录 dll 恢复
+  [PASS] 恢复后计数为 2  (2)
+  [PASS] 重复启用幂等
+  [PASS] 重复禁用幂等
+[17] 真实索引快照（线上 rblh.cn 的 18 条）
+  [PASS] schema = 1  (1)
+  [PASS] 18 条模组  (18)
+  [PASS] 每条都有下载地址  (0)
+  [PASS] 每条都有 sha256  (0)
+  [PASS] sha256 都是 64 位  (0)
+  [PASS] compat 字段被读到  (18)
+  [PASS] 能数出试玩版条目（8）  (8)
+  [PASS] release_date 有值  (2026-11-27)
+[18] size 校验与投稿地址（对接索引规格）
+  [PASS] size 一致时通过
+  [PASS] size 不一致时失败
+  [PASS] 索引没写 size 视为通过
+  [PASS] 文件不存在时失败
+  [PASS] 索引里读到了 submit_url  (https://rblh.cn/cu/submit)
+  [PASS] EffectiveSubmitUrl 优先用索引地址  (https://rblh.cn/cu/submit)
+  [PASS] 缺 submit_url 时不报错  (1)
+  [PASS] 缺 submit_url 时 LastSubmitUrl 为空
+  [PASS] 未知字段被忽略  (1)
+[19] 内置社区索引地址（留空即用）
+  [PASS] 留空时用内置地址  (https://rblh.cn/cu/mods.json)
+  [PASS] 空白也走内置
+  [PASS] 填了就用自己的
+  [PASS] 内置地址是 https  (https://rblh.cn/cu/mods.json)
+  [PASS] 缓存文件名带地址指纹  (<repo>\src\CUInstaller.Tests\bin\Debug\CUInstallerData\index-cache-1f035c11.json)
+
+结果：通过 172 项，失败 0 项，跳过 0 项

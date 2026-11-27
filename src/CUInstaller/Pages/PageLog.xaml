@@ -1,0 +1,49 @@
+<c:PageBase x:Class="PageLog"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:CU">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ComboBox x:Name="CmbFilter" Grid.Column="0" Width="150" VerticalContentAlignment="Center"
+                      SelectionChanged="CmbFilter_SelectionChanged" />
+            <CheckBox x:Name="ChkTranslate" Grid.Column="1" Content="显示中文" Margin="12,0,0,0"
+                      VerticalAlignment="Center" VerticalContentAlignment="Center"
+                      Checked="ChkTranslate_Changed" Unchecked="ChkTranslate_Changed" />
+            <Button x:Name="BtnRefresh" Grid.Column="3" Style="{StaticResource BtnGhost}"
+                    Content="刷新" Click="BtnRefresh_Click" />
+            <Button x:Name="BtnExport" Grid.Column="4" Style="{StaticResource BtnNormal}"
+                    Content="导出日志" Click="BtnExport_Click" />
+            <Button x:Name="BtnOpenLog" Grid.Column="5" Style="{StaticResource BtnGhost}"
+                    Content="日志位置" Click="BtnOpenLog_Click" />
+        </Grid>
+
+        <TextBlock x:Name="LabSummary" Grid.Row="1" Style="{StaticResource TxtSub}" Margin="0,0,0,8" />
+
+        <Grid Grid.Row="2">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="ListLog" />
+            </ScrollViewer>
+            <StackPanel x:Name="PanelEmpty" VerticalAlignment="Center" HorizontalAlignment="Center"
+                        Visibility="Collapsed">
+                <TextBlock x:Name="LabEmptyTitle" FontSize="14" HorizontalAlignment="Center"
+                           Foreground="{DynamicResource BrushSub}" />
+                <TextBlock x:Name="LabEmptyHint" Style="{StaticResource TxtSub}" Margin="0,6,0,0"
+                           HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="470" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</c:PageBase>

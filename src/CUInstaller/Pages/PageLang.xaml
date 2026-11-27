@@ -1,0 +1,36 @@
+<c:PageBase x:Class="PageLang"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:CU">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+            <Button x:Name="BtnImport" Style="{StaticResource BtnPrimary}" Content="导入语言包"
+                    Click="BtnImport_Click" />
+            <Button x:Name="BtnOpenLang" Style="{StaticResource BtnNormal}" Content="打开目录"
+                    Margin="8,0,0,0" Click="BtnOpenLang_Click" />
+            <Button x:Name="BtnRefresh" Style="{StaticResource BtnGhost}" Content="刷新"
+                    Click="BtnRefresh_Click" />
+        </StackPanel>
+
+        <TextBlock x:Name="LabSummary" Grid.Row="1" Style="{StaticResource TxtSub}" Margin="0,0,0,8" />
+
+        <Grid Grid.Row="2">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="ListLang" />
+            </ScrollViewer>
+            <StackPanel x:Name="PanelEmpty" VerticalAlignment="Center" HorizontalAlignment="Center"
+                        Visibility="Collapsed">
+                <TextBlock x:Name="LabEmptyTitle" FontSize="14" HorizontalAlignment="Center"
+                           Foreground="{DynamicResource BrushSub}" />
+                <TextBlock x:Name="LabEmptyHint" Style="{StaticResource TxtSub}" Margin="0,6,0,0"
+                           HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="440" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</c:PageBase>

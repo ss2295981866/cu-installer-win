@@ -1,0 +1,386 @@
+{
+ "schema": 1,
+ "name": "CU 模组索引",
+ "updated": "2026-11-27T18:44:54Z",
+ "submit_url": "https://rblh.cn/cu/submit",
+ "mods": [
+  {
+   "id": "casualtiesunknown-visiblehazards",
+   "name": "可见陷阱",
+   "version": "0.2.9",
+   "author": "humanresistor",
+   "summary": "陷阱和敌人被灌木/干草堆/尸体挡住时，把它们的层级抬到遮挡物之上",
+   "category": "插件",
+   "page": "https://github.com/humanresistor/CasualtiesUnknown-VisibleHazards",
+   "download": "https://github.com/humanresistor/CasualtiesUnknown-VisibleHazards/releases/latest/download/VisibleHazards.dll",
+   "mirrors": [],
+   "sha256": "732bf9df1fda1ed0da79e5a7b6a76b47ea81b66f0e0509e2939c02aa868dfb5e",
+   "size": 28160,
+   "updated": "2026-11-27",
+   "tags": [
+    "BepInEx"
+   ],
+   "compat": [
+    "release"
+   ],
+   "release_date": "2026-11-27"
+  },
+  {
+   "id": "casualtiesunknown-boththighslots",
+   "name": "双腿装备位",
+   "version": "1.5.1",
+   "author": "humanresistor",
+   "summary": "材料包/腿包可自由分配到两条大腿上，每条腿最多一件",
+   "category": "插件",
+   "page": "https://github.com/humanresistor/CasualtiesUnknown-BothThighSlots",
+   "download": "https://github.com/humanresistor/CasualtiesUnknown-BothThighSlots/releases/latest/download/BothThighSlots.dll",
+   "mirrors": [],
+   "sha256": "a6e8ac143e51ef94171237ea2eb7308a0788d762ccb586278c243aabf3f62201",
+   "size": 11776,
+   "updated": "2026-11-27",
+   "tags": [
+    "BepInEx"
+   ],
+   "compat": [
+    "release"
+   ],
+   "release_date": ""
+  },
+  {
+   "id": "casualtiesunknown-backpackininventory",
+   "name": "背包进物品栏",
+   "version": "1.2.3",
+   "author": "humanresistor",
+   "summary": "允许背包/材料包等可穿戴容器放进物品栏",
+   "category": "插件",
+   "page": "https://github.com/humanresistor/CasualtiesUnknown-BackpackInInventory",
+   "download": "https://github.com/humanresistor/CasualtiesUnknown-BackpackInInventory/releases/latest/download/BackpackInInventory.dll",
+   "mirrors": [],
+   "sha256": "c1e1dcc84e9ac92078e946a269bacd75ceb6a52658829d88842a163b7617f0dd",
+   "size": 9216,
+   "updated": "2026-11-27",
+   "tags": [
+    "BepInEx"
+   ],
+   "compat": [
+    "release"
+   ],
+   "release_date": "2026-11-27"
+  },
+  {
+   "id": "savemanager",
+   "name": "存档管理器",
+   "version": "0.5.0",
+   "author": "SuzuAy",
+   "summary": "无限存档位，方便回档",
+   "category": "插件",
+   "page": "https://github.com/SuzuAy/SaveManager",
+   "download": "https://github.com/SuzuAy/SaveManager/releases/latest/download/SaveManager.dll",
+   "mirrors": [],
+   "sha256": "36c2436f233451ac7983f17ac657ecebf4d89cc4d27c73eda3449e7f5b66fa86",
+   "size": 61440,
+   "updated": "2026-11-27",
+   "tags": [
+    "BepInEx"
+   ],
+   "compat": [
+    "release"
+   ],
+   "release_date": "2026-11-26"
+  },
+  {
+   "id": "newfirearms",
+   "name": "新枪械",
+   "version": "2.0.2",
+   "author": "rushellxyz",
+   "summary": "通过 BepInEx 添加新的枪械",
+   "category": "插件",
+   "page": "https://github.com/rushellxyz/NewFirearms",
+   "download": "https://github.com/rushellxyz/NewFirearms/releases/latest/download/NewFirearms.2.0.2.zip",
+   "mirrors": [],
+   "sha256": "b906ac9a29208a21806582c04f981a07aa7fb85b1f311186bc279db503d1406f",
+   "size": 1312019,
+   "updated": "2026-11-27",
+   "tags": [
+    "BepInEx"
+   ],
+   "compat": [
+    "release"
+   ],
+   "release_date": "2026-11-19"
+  },
+  {
+   "id": "casualtiesunknown-itempicker",
+   "name": "物品生成器",
+   "version": "1.2.0",
+   "author": "setter6666",
+   "summary": "图标网格刷物品，不走控制台命令，不禁用成就",
+   "category": "插件",
+   "page": "https://github.com/setter6666/CasualtiesUnknown-ItemPicker",
+   "download": "https://github.com/setter6666/CasualtiesUnknown-ItemPicker/releases/latest/download/ItemPicker-v1.2.0.zip",
+   "mirrors": [],
+   "sha256": "8857d043122ab9118a3bbb59fadc237840340ffd93355e211b79c0abacf65ec7",
+   "size": 91200,
+   "updated": "2026-11-27",
+   "tags": [
+    "BepInEx"
+   ],
+   "compat": [
+    "release"
+   ],
+   "release_date": "2026-11-25"
+  },
+  {
+   "id": "cucorelib",
+   "name": "CUCoreLib",
+   "version": "1.1",
+   "author": "jimmyking9999999",
+   "summary": "开源模组库，多个模组的前置依赖",
+   "category": "框架",
+   "page": "https://github.com/jimmyking9999999/CUCoreLib",
+   "download": "https://github.com/jimmyking9999999/CUCoreLib/releases/latest/download/CUCoreLib.dll",
+   "mirrors": [],
+   "sha256": "c0f064260b2671d02bf802c460aa346c6b858ec9269f2ff93439ebabaa940aa3",
+   "size": 1222144,
+   "updated": "2026-11-27",
+   "tags": [
+    "BepInEx"
+   ],
+   "compat": [
+    "demo-7.0.1"
+   ],
+   "release_date": ""
+  },
+  {
+   "id": "mahoraga-wheel-mod",
+   "name": "轮盘适性",
+   "version": "0.24.3",
+   "author": "PettingDucks",
+   "summary": "受伤时自动适配，越痛越强",
+   "category": "插件",
+   "page": "https://github.com/PettingDucks/Mahoraga-Wheel-mod",
+   "download": "https://github.com/PettingDucks/Mahoraga-Wheel-mod/releases/latest/download/MahoragaWheel.dll",
+   "mirrors": [],
+   "sha256": "a58883a2f43466660a8a1610b11e245a90869b193ebf6eb101a0c4d4afbcd9e9",
+   "size": 115712,
+   "updated": "2026-11-27",
+   "tags": [
+    "BepInEx"
+   ],
+   "compat": [
+    "unknown"
+   ],
+   "release_date": ""
+  },
+  {
+   "id": "qol-unknown",
+   "name": "QoL 优化",
+   "version": "1.1.5",
+   "author": "jimmyking9999999",
+   "summary": "生活质量改进 + Discord 状态显示",
+   "category": "插件",
+   "page": "https://github.com/jimmyking9999999/QoL-Unknown",
+   "download": "https://github.com/jimmyking9999999/QoL-Unknown/releases/latest/download/QoL.Unknown.dll",
+   "mirrors": [],
+   "sha256": "bc0ab35b0824e46fa44570eb0d4e43017eb76d1f43d538f63daf720b6402ab2e",
+   "size": 4062720,
+   "updated": "2026-11-27",
+   "tags": [
+    "BepInEx"
+   ],
+   "compat": [
+    "release"
+   ],
+   "release_date": "2026-11-18"
+  },
+  {
+   "id": "casualties-unknown-quickmenu",
+   "name": "快速命令菜单",
+   "version": "1.1.5",
+   "author": "mdoe123",
+   "summary": "快捷指令菜单",
+   "category": "插件",
+   "page": "https://github.com/mdoe123/Casualties-Unknown-QuickMenu",
+   "download": "https://github.com/mdoe123/Casualties-Unknown-QuickMenu/releases/latest/download/QuickMenu.dll",
+   "mirrors": [],
+   "sha256": "a03b8b3c2011d96e145496b82b337a638c4ce78bb3d9be3a29f81c8411a022d8",
+   "size": 81920,
+   "updated": "2026-11-27",
+   "tags": [
+    "BepInEx"
+   ],
+   "compat": [
+    "release"
+   ],
+   "release_date": "2026-11-17"
+  },
+  {
+   "id": "casualties-unknown-godmode",
+   "name": "上帝模式",
+   "version": "1.3.0",
+   "author": "xianyun66666",
+   "summary": "万物生成器（422 种）与上帝模式",
+   "category": "插件",
+   "page": "https://github.com/xianyun66666/Casualties-Unknown-GodMode",
+   "download": "https://github.com/xianyun66666/Casualties-Unknown-GodMode/releases/latest/download/GodMode-v1.3.0.dll",
+   "mirrors": [],
+   "sha256": "8b4e5d6242d1939030515e97b1efc140cd2dc49f19c611a4024192528bad2791",
+   "size": 93696,
+   "updated": "2026-11-27",
+   "tags": [
+    "BepInEx"
+   ],
+   "compat": [
+    "demo-7.0.1"
+   ],
+   "release_date": "2026-11-14"
+  },
+  {
+   "id": "cu-keepmyachievement",
+   "name": "成就保持",
+   "version": "0.1.1",
+   "author": "sol-long",
+   "summary": "装模组时保持 Steam 成就启用",
+   "category": "插件",
+   "page": "https://github.com/sol-long/CU-KeepMyAchievement",
+   "download": "https://github.com/sol-long/CU-KeepMyAchievement/releases/latest/download/CU-KeepMyAchievement.dll",
+   "mirrors": [],
+   "sha256": "5109a672892d61f03f95d37bd487ed9a63d51622dc72b8e585ec56bfb5392419",
+   "size": 11776,
+   "updated": "2026-11-27",
+   "tags": [
+    "BepInEx"
+   ],
+   "compat": [
+    "release"
+   ],
+   "release_date": "2026-11-10"
+  },
+  {
+   "id": "healthautoarrange",
+   "name": "状态自动排序",
+   "version": "1.3.0",
+   "author": "purrfecto114-lgtm",
+   "summary": "客户端状态图标自动排序与提醒",
+   "category": "插件",
+   "page": "https://github.com/purrfecto114-lgtm/HealthAutoArrange",
+   "download": "https://github.com/purrfecto114-lgtm/HealthAutoArrange/releases/latest/download/HealthAutoArrange-1.3.0-v701.zip",
+   "mirrors": [],
+   "sha256": "74f3f51851e97bdf1fb1b5dfd830627316b899f6377a206fef84cfbaea72f785",
+   "size": 82052,
+   "updated": "2026-11-27",
+   "tags": [
+    "BepInEx"
+   ],
+   "compat": [
+    "demo-7.0.1"
+   ],
+   "release_date": "2026-09-30"
+  },
+  {
+   "id": "nativeuilib",
+   "name": "NativeUILib",
+   "version": "1.0.0",
+   "author": "Dylanvip2024",
+   "summary": "游戏原生风格 UI 绘制库",
+   "category": "框架",
+   "page": "https://github.com/Dylanvip2024/NativeUILib",
+   "download": "https://github.com/Dylanvip2024/NativeUILib/releases/latest/download/NativeUILib.dll",
+   "mirrors": [],
+   "sha256": "880810db6ef84daa05a5577877b099ab26a28ee711b6966b8556a9e5bc872bc2",
+   "size": 62976,
+   "updated": "2026-11-27",
+   "tags": [
+    "BepInEx"
+   ],
+   "compat": [
+    "demo-7.0.1"
+   ],
+   "release_date": "2026-09-30"
+  },
+  {
+   "id": "cu-modsettings",
+   "name": "模组设置",
+   "version": "1.0.2.1",
+   "author": "Danimineiro",
+   "summary": "为模组添加设置页面",
+   "category": "框架",
+   "page": "https://github.com/Danimineiro/CU_ModSettings",
+   "download": "https://github.com/Danimineiro/CU_ModSettings/releases/latest/download/ModSettings.zip",
+   "mirrors": [],
+   "sha256": "b9267875c2baa781968459eadae93e14e5fd81d1981878ab83fda6cea2cd361f",
+   "size": 29872,
+   "updated": "2026-11-27",
+   "tags": [
+    "BepInEx"
+   ],
+   "compat": [
+    "demo-7.0.1"
+   ],
+   "release_date": "2026-06-27"
+  },
+  {
+   "id": "just-unknown-characters",
+   "name": "拼音搜索角色",
+   "version": "1.0.1",
+   "author": "XeronOwO",
+   "summary": "制作菜单支持拼音搜索",
+   "category": "插件",
+   "page": "https://github.com/XeronOwO/Just-Unknown-Characters",
+   "download": "https://github.com/XeronOwO/Just-Unknown-Characters/releases/latest/download/JustUnknownCharacters.dll",
+   "mirrors": [],
+   "sha256": "24b07fe1c5d6bc6610c09d5c877d0d4d6a037e85c081343c7889b771fc825566",
+   "size": 342016,
+   "updated": "2026-11-27",
+   "tags": [
+    "BepInEx"
+   ],
+   "compat": [
+    "demo-7.0.1"
+   ],
+   "release_date": "2026-07-05"
+  },
+  {
+   "id": "casualtiesunknown-nosleep",
+   "name": "无需睡眠",
+   "version": "1.0.0",
+   "author": "Denlobert",
+   "summary": "取消睡眠需求",
+   "category": "插件",
+   "page": "https://github.com/Denlobert/CasualtiesUnknown-NoSleep",
+   "download": "https://github.com/Denlobert/CasualtiesUnknown-NoSleep/releases/latest/download/CasualtiesNoSleep.dll",
+   "mirrors": [],
+   "sha256": "be982b3eac5dcb3452688fae046eb28babc72fc25a2d0474c2a7ecb2fe53951a",
+   "size": 13312,
+   "updated": "2026-11-27",
+   "tags": [
+    "BepInEx"
+   ],
+   "compat": [
+    "demo-7.0.1"
+   ],
+   "release_date": "2026-06-23"
+  },
+  {
+   "id": "cu-self-sacrifice",
+   "name": "自我献祭",
+   "version": "1.0.0",
+   "author": "GoodBoyboy666",
+   "summary": "游戏模组",
+   "category": "插件",
+   "page": "https://github.com/GoodBoyboy666/cu-self-sacrifice",
+   "download": "https://github.com/GoodBoyboy666/cu-self-sacrifice/releases/latest/download/SelfSacrifice.dll",
+   "mirrors": [],
+   "sha256": "ac391e8842488ed72d9c4a09a75c7cbe3e44c56b3c19cce423f6f57544084412",
+   "size": 10752,
+   "updated": "2026-11-27",
+   "tags": [
+    "BepInEx"
+   ],
+   "compat": [
+    "demo-7.0.1"
+   ],
+   "release_date": "2026-06-17"
+  }
+ ]
+}

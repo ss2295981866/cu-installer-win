@@ -1,0 +1,356 @@
+{
+    "_idRow": 728109,
+    "_nStatus": "0",
+    "_bIsPrivate": false,
+    "_bAccessorIsSubmitter": false,
+    "_bIsTrashed": false,
+    "_bIsWithheld": false,
+    "_sName": "Old Moodles Reused",
+    "_sCommentsMode": "open",
+    "_tsDateModified": 1794170509,
+    "_tsDateAdded": 1792092582,
+    "_sProfileUrl": "https:\/\/gamebanana.com\/mods\/728109",
+    "_aPreviewMedia": {
+        "_aImages": [
+            {
+                "_sType": "screenshot",
+                "_sBaseUrl": "https:\/\/images.gamebanana.com\/img\/ss\/mods",
+                "_sCaption": "the 2.0.0 update",
+                "_sFile": "6af0de0a191ac.jpg",
+                "_sFile220": "220-90_6af0de0a191ac.jpg",
+                "_hFile220": 113,
+                "_wFile220": 220,
+                "_sFile530": "530-90_6af0de0a191ac.jpg",
+                "_hFile530": 273,
+                "_wFile530": 530,
+                "_sFile100": "100-90_6af0de0a191ac.jpg",
+                "_hFile100": 51,
+                "_wFile100": 100
+            },
+            {
+                "_sType": "screenshot",
+                "_sBaseUrl": "https:\/\/images.gamebanana.com\/img\/ss\/mods",
+                "_sCaption": "old img",
+                "_sFile": "6ad125ea7d632.jpg",
+                "_sFile100": "100-90_6ad125ea7d632.jpg",
+                "_hFile100": 51,
+                "_wFile100": 100
+            },
+            {
+                "_sType": "screenshot",
+                "_sBaseUrl": "https:\/\/images.gamebanana.com\/img\/ss\/mods",
+                "_sCaption": "An example of hypovolemia flashing critical",
+                "_sFile": "6ad1297f78691.jpg",
+                "_sFile100": "100-90_6ad1297f78691.jpg",
+                "_hFile100": 33,
+                "_wFile100": 100
+            },
+            {
+                "_sType": "screenshot",
+                "_sBaseUrl": "https:\/\/images.gamebanana.com\/img\/ss\/mods",
+                "_sCaption": "Config menu",
+                "_sFile": "6af0de2e8a724.jpg",
+                "_sFile100": "100-90_6af0de2e8a724.jpg",
+                "_hFile100": 60,
+                "_wFile100": 100
+            },
+            {
+                "_sType": "screenshot",
+                "_sBaseUrl": "https:\/\/images.gamebanana.com\/img\/ss\/mods",
+                "_sCaption": "Life Support moodle with the countdown",
+                "_sFile": "6af0de3fc0c3a.jpg",
+                "_sFile100": "100-90_6af0de3fc0c3a.jpg",
+                "_hFile100": 46,
+                "_wFile100": 100
+            }
+        ]
+    },
+    "_nUpdatesCount": 2,
+    "_bHasUpdates": true,
+    "_tsDateUpdated": 1794171121,
+    "_nAllTodosCount": 0,
+    "_bHasTodos": false,
+    "_nPostCount": 0,
+    "_aTags": [
+        {
+            "_sTitle": "Software Used",
+            "_sValue": "DnSpy"
+        },
+        {
+            "_sTitle": "Software Used",
+            "_sValue": "NeoVim"
+        }
+    ],
+    "_bCreatedBySubmitter": true,
+    "_bIsPorted": false,
+    "_nThanksCount": 0,
+    "_sInitialVisibility": "show",
+    "_sDownloadUrl": "https:\/\/gamebanana.com\/mods\/download\/728109",
+    "_nDownloadCount": 5,
+    "_aArchivedFiles": [
+        {
+            "_idRow": 1850207,
+            "_sFile": "old-moodles-reused-1-0-3.zip",
+            "_nFilesize": 20250,
+            "_tsDateAdded": 1792135445,
+            "_nDownloadCount": 2,
+            "_sDownloadUrl": "https:\/\/gamebanana.com\/dl\/1850207",
+            "_sMd5Checksum": "3249b63a8bda625343f6e4d9a36eea98",
+            "_sAnalysisState": "done",
+            "_sAnalysisResult": "ok",
+            "_sAnalysisResultVerbose": "File passed preliminary analysis",
+            "_sAvState": "done",
+            "_sAvResult": "clean",
+            "_bIsArchived": true,
+            "_bHasContents": true,
+            "_sVersion": "1.0.3",
+            "_sDescription": "also old"
+        },
+        {
+            "_idRow": 1849577,
+            "_sFile": "old_moodles_reused.zip",
+            "_nFilesize": 20250,
+            "_tsDateAdded": 1792090283,
+            "_nDownloadCount": 0,
+            "_sDownloadUrl": "https:\/\/gamebanana.com\/dl\/1849577",
+            "_sMd5Checksum": "ad618784c1196bdf65e429f595da7281",
+            "_sAnalysisState": "done",
+            "_sAnalysisResult": "ok",
+            "_sAnalysisResultVerbose": "File passed preliminary analysis",
+            "_sAvState": "done",
+            "_sAvResult": "clean",
+            "_bIsArchived": true,
+            "_bHasContents": true,
+            "_sVersion": "1.0.2",
+            "_sDescription": "old"
+        }
+    ],
+    "_aFiles": [
+        {
+            "_idRow": 1882010,
+            "_sFile": "old_moodles_reused_2_0_0.zip",
+            "_nFilesize": 61362,
+            "_tsDateAdded": 1794170265,
+            "_nDownloadCount": 3,
+            "_sDownloadUrl": "https:\/\/gamebanana.com\/dl\/1882010",
+            "_sMd5Checksum": "a6d3f8e683e24e5d01d0c3ed02227520",
+            "_sAnalysisState": "done",
+            "_sAnalysisResult": "ok",
+            "_sAnalysisResultVerbose": "File passed preliminary analysis",
+            "_sAvState": "done",
+            "_sAvResult": "clean",
+            "_bIsArchived": false,
+            "_bHasContents": true
+        }
+    ],
+    "_nSubscriberCount": 0,
+    "_aContributingStudios": [],
+    "_sLicense": "<a rel=\"license\" href=\"http:\/\/creativecommons.org\/licenses\/by-nc-nd\/4.0\/\"><img alt=\"Creative Commons License\" style=\"border-width:0\" src=\"https:\/\/i.creativecommons.org\/l\/by-nc-nd\/4.0\/88x31.png\" \/><\/a><br \/>This work is licensed under a <a rel=\"license\" href=\"http:\/\/creativecommons.org\/licenses\/by-nc-nd\/4.0\/\">Creative Commons Attribution-NonCommercial-NoDerivs 4.0 Unported License<\/a>.",
+    "_aLicenseChecklist": {
+        "yes": [
+            "Download and install this Mod"
+        ],
+        "ask": [
+            "Redistribute this Mod on other sites",
+            "Modify this Mod and distribute the modified Mod on GameBanana",
+            "Modify this Mod and distribute the modified Mod on another site",
+            "Use parts of this Mod in another Mod and distribute the Mod on GameBanana",
+            "Use parts of this Mod in another Mod and distribute the Mod on another site",
+            "Use this Mod or components of this Mod in adult\/NSFW content"
+        ],
+        "no": [
+            "Use this Mod or components of this Mod commercially"
+        ]
+    },
+    "_bGenerateTableOfContents": false,
+    "_sText": "A tiny mod that re-introduces some of the removed\/unused moodles:<br><br><ul><li>Hypervolemia<\/li><li>Hypovolemia<\/li><li>Trauma tier 0 (Anxious)<\/li><li>Autopump usage<\/li><\/ul><br><h2>Hypervolemia<\/h2>This moodle appears when blood volume is above 5L and follows original ranges for each tier of severity, which are:<br><br>Tier 0: Blood volume > 5 L<br><br>Tier 1: Blood volume > 5.25 L<br><br>Tier 2: Blood volume > 5.5 L\r\n<br><br>Tier 3: Blood volume \u2265 5.625 L<br><br><h2>Hypovolemia<\/h2>This moodle appears when blood volume is below 5L and also follows original ranges for each tier of severity, which are:<br><br>Tier 0: Blood volume < 4.75 L\r\n<br><br>Tier 1: Blood volume < 4.375L\r\n<br><br>Tier 2: Blood volume < 3.75L\r\n<br><br>Tier 3: Blood volume \u2264 3.125L<br><br>Custom addition: this moodle starts flashing critical when blood volume goes below 2.80L<br><br><h2>Trauma tier 0<\/h2>Unused trauma1 moodle that is still present in localization files. In this mod it appears when trauma amount is above 10%<br><br><h2>Autopump<\/h2>Re-purposed \"Life-support\" moodle from the times of old autopump. Appears when in cardiac arrest while wearing an autopump with a battery that isn't depleted. The intensity of the moodle represents current chage of the autopump's battery relative to the maximum capacity of the Medium battery\u00a0<br><br><hr>This mod supports localization.\u00a0<br><br>Icons for each stage of hypervolemia and hypovolemia can be replaced in this mod's assets folder. (im not very good at pixel art so it's very welcome if someone could make a better \"default\" version of them that is shipped with the mod)<br><br>",
+    "_bIsObsolete": false,
+    "_nLikeCount": 0,
+    "_nViewCount": 290,
+    "_sVersion": "2.0.0",
+    "_bAcceptsDonations": false,
+    "_bShowRipePromo": true,
+    "_aEmbeddables": {
+        "_sEmbeddableImageBaseUrl": "https:\/\/gamebanana.com\/mods\/embeddables\/728109",
+        "_aVariants": [
+            "small",
+            "small_square",
+            "medium",
+            "medium_square",
+            "medium_square_minimal",
+            "large",
+            "large_minimal",
+            "large_square",
+            "large_minimal_square",
+            "thumbnail"
+        ]
+    },
+    "_aSubmitter": {
+        "_idRow": 1940363,
+        "_sName": "Electrodynamite12",
+        "_sUserTitle": "\u044a\u0435\u044a",
+        "_sHonoraryTitle": "",
+        "_tsJoinDate": 1625574440,
+        "_sAvatarUrl": "https:\/\/images.gamebanana.com\/img\/av\/60e45758ed7bf.png",
+        "_sSigUrl": "",
+        "_sProfileUrl": "https:\/\/gamebanana.com\/members\/1940363",
+        "_sPointsUrl": "https:\/\/gamebanana.com\/members\/logs\/pointslog\/1940363",
+        "_sMedalsUrl": "https:\/\/gamebanana.com\/members\/stats\/medals\/1940363",
+        "_bIsOnline": false,
+        "_sLocation": "<a href=\"https:\/\/gamebanana.com\">Home<\/a> > <a href=\"https:\/\/gamebanana.com\/games\/4537\"><img src=\"https:\/\/images.gamebanana.com\/img\/ico\/games\/4e5be892dba6a.png\"\/><span>Portal 2<\/span><\/a> > <a href=\"https:\/\/gamebanana.com\/mods\/games\/4537\">Mods<\/a> > <a href=\"https:\/\/gamebanana.com\/mods\/cats\/9422\">Skins<\/a> > <a href=\"https:\/\/gamebanana.com\/mods\/cats\/9423\">Other\/Misc<\/a> > <a href=\"https:\/\/gamebanana.com\/mods\/744585\">October 2010 Beta Door<\/a>",
+        "_sOnlineTitle": "bebebe",
+        "_sOfflineTitle": "duh",
+        "_nPoints": 1344,
+        "_nPointsRank": 70438,
+        "_aNormalMedals": [
+            [
+                "m_age_1.png",
+                "One month a member",
+                "normal",
+                446955
+            ],
+            [
+                "returns_1.png",
+                "Returned 100 times",
+                "normal",
+                460354
+            ],
+            [
+                "mods1.png",
+                "Submitted 5 Mods",
+                "normal",
+                500852
+            ],
+            [
+                "m_age_2.png",
+                "6 months a member",
+                "normal",
+                543417
+            ],
+            [
+                "m_age_3.png",
+                "1 year a member",
+                "normal",
+                693483
+            ],
+            [
+                "thanks_recvd_1.png",
+                "Received thanks 5 times",
+                "normal",
+                731366
+            ],
+            [
+                "m_pr_1.png",
+                "Reached 1,000 Points",
+                "normal",
+                737037
+            ],
+            [
+                "mods2.png",
+                "Submitted 10 Mods",
+                "normal",
+                798967
+            ],
+            [
+                "m_age_4.png",
+                "2 years a member",
+                "normal",
+                1104767
+            ],
+            [
+                "subscribers_1.png",
+                "Reached 10 subscribers",
+                "normal",
+                1721545
+            ],
+            [
+                "m_pr_2.png",
+                "Reached 2,500 Points",
+                "normal",
+                2632543
+            ],
+            [
+                "m_age_5.png",
+                "4 years a member",
+                "normal",
+                3392613
+            ]
+        ],
+        "_aRareMedals": [
+            [
+                "returns_2.png",
+                "Returned 1000 times",
+                "rare",
+                542622
+            ],
+            [
+                "mods3.png",
+                "Submitted 15 Mods",
+                "rare",
+                1372994
+            ],
+            [
+                "mods4.png",
+                "Submitted 20 Mods",
+                "rare",
+                5598225
+            ]
+        ],
+        "_aLegendaryMedals": [],
+        "_bHasRipe": false,
+        "_nBuddyCount": 5,
+        "_nSubscriberCount": 15,
+        "_aDonationMethods": [],
+        "_bAccessorIsBuddy": false,
+        "_bBuddyRequestExistsWithAccessor": false,
+        "_bAccessorIsSubscribed": false,
+        "_sUpicUrl": "https:\/\/images.gamebanana.com\/img\/upic\/62869f0019a33.png",
+        "_aDefaultLicenseChecklist": [
+            "yes",
+            "ask",
+            "ask",
+            "ask",
+            "ask",
+            "ask",
+            "no",
+            "ask"
+        ],
+        "_sDefaultLicense": ""
+    },
+    "_bFollowLinks": true,
+    "_aGame": {
+        "_idRow": 24260,
+        "_sName": "Casualties: Unknown",
+        "_sAbbreviation": "C:U",
+        "_sProfileUrl": "https:\/\/gamebanana.com\/games\/24260",
+        "_sIconUrl": "https:\/\/images.gamebanana.com\/img\/ico\/games\/6a22fc38598fb.png",
+        "_sBannerUrl": "https:\/\/images.gamebanana.com\/img\/ico\/games\/6a22fc38598fb.png",
+        "_nSubscriberCount": 47,
+        "_bHasSubmissionQueue": false,
+        "_bAccessorIsSubscribed": false
+    },
+    "_aCategory": {
+        "_idRow": 46282,
+        "_sName": "Other\/Misc",
+        "_sModelName": "ModCategory",
+        "_sProfileUrl": "https:\/\/gamebanana.com\/mods\/cats\/46282",
+        "_sIconUrl": "",
+        "_bIsObsolete": false
+    },
+    "_aCredits": [
+        {
+            "_sGroupName": "Key Authors",
+            "_aAuthors": [
+                {
+                    "_sRole": "Wrote this... thing",
+                    "_idRow": 1940363,
+                    "_sName": "Electrodynamite12",
+                    "_sUpicUrl": "https:\/\/images.gamebanana.com\/img\/upic\/62869f0019a33.png",
+                    "_sProfileUrl": "https:\/\/gamebanana.com\/members\/1940363",
+                    "_sAvatarUrl": "https:\/\/images.gamebanana.com\/img\/av\/60e45758ed7bf.png",
+                    "_bIsOnline": false
+                }
+            ]
+        }
+    ]
+}

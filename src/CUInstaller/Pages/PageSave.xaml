@@ -1,0 +1,47 @@
+<c:PageBase x:Class="PageSave"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:CU">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <c:MyCard Grid.Row="0" Margin="0,0,0,10" Padding="14">
+            <StackPanel>
+                <TextBlock Text="新建备份" Style="{StaticResource TxtH2}" />
+                <TextBlock x:Name="LabWhat" Style="{StaticResource TxtSub}" Margin="0,4,0,0" />
+                <Grid Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="TxtNote" Grid.Column="0" Style="{StaticResource InputBox}"
+                             VerticalContentAlignment="Center" ToolTip="备注，可以不填" />
+                    <Button x:Name="BtnBackup" Grid.Column="1" Style="{StaticResource BtnPrimary}"
+                            Content="立即备份" Margin="8,0,0,0" Click="BtnBackup_Click" />
+                    <Button x:Name="BtnOpenBackupDir" Grid.Column="2" Style="{StaticResource BtnGhost}"
+                            Content="打开备份目录" Click="BtnOpenBackupDir_Click" />
+                </Grid>
+            </StackPanel>
+        </c:MyCard>
+
+        <TextBlock x:Name="LabSummary" Grid.Row="1" Style="{StaticResource TxtSub}" Margin="0,0,0,8" />
+
+        <Grid Grid.Row="2">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="ListBackups" />
+            </ScrollViewer>
+            <StackPanel x:Name="PanelEmpty" VerticalAlignment="Center" HorizontalAlignment="Center"
+                        Visibility="Collapsed">
+                <TextBlock x:Name="LabEmptyTitle" FontSize="14" HorizontalAlignment="Center"
+                           Foreground="{DynamicResource BrushSub}" />
+                <TextBlock x:Name="LabEmptyHint" Style="{StaticResource TxtSub}" Margin="0,6,0,0"
+                           HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="460" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</c:PageBase>
