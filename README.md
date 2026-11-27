@@ -40,6 +40,15 @@
 4. 7z / rar 解压依赖系统已装的解压程序
 5. 没有自动更新检查，新版本手动下载替换
 
+## 打包
+
+发行包只放玩家需要的东西（程序、BepInEx、LICENSE、NOTICE、使用说明、校验文件），
+开发文档一律不进包：
+
+    powershell -File tools\package.ps1
+
+清单在 [tools/package.ps1](tools/package.ps1) 里，改它就能调整发行内容。
+
 ## 发布相关文档
 
 | 文档 | 用途 |
