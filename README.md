@@ -1,5 +1,8 @@
 # CU Installer（未知伤亡管理器）· Windows 版
 
+> **下载**：[Releases · 最新版](https://github.com/ss2295981866/cu-installer-win/releases/latest)（当前 v1.0）
+> **模组索引**：[rblh.cn/cu/mods.json](https://rblh.cn/cu/mods.json)　·　**运行 Wiki**：[wiki.rblh.cn](https://wiki.rblh.cn/)
+
 《Casualties Unknown》的 Windows 安装与模组管理工具：选目录 → 一键装 BepInEx → 在线找模组 → 开玩。
 **不含游戏本体**，不收集数据。
 
