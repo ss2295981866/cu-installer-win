@@ -2,7 +2,7 @@
 # 用法： powershell -File tools\package.ps1
 # 说明：先在 dist\.stage 组装再压 zip；dist\CUInstaller-1.0 只是解压副本，
 #       被运行中的程序占用时会跳过刷新而不报错。
-param([string]$Configuration = 'Release', [string]$Version = '1.1')
+param([string]$Configuration = 'Release', [string]$Version = '1.2')
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
