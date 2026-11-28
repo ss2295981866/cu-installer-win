@@ -74,6 +74,7 @@ Public Module TestProgram
         Run("25", Sub() TestDeleteEntry())
         Run("26", Sub() TestShellLayout())
         Run("27", Sub() TestAsciiFolderName())
+        Run("28", Sub() TestMultiBepInEx())
 
         Console.WriteLine("")
         Console.WriteLine("结果：通过 " & _pass & " 项，失败 " & _fail & " 项，跳过 " & _skip & " 项")
@@ -1403,6 +1404,51 @@ Public Module TestProgram
                 If AscW(c) > 127 Then ascii = False
             Next
             Check("目录名全 ASCII", ascii, leaf)
+        Finally
+            Try
+                If Directory.Exists(work) Then Directory.Delete(work, True)
+            Catch ex As Exception
+            End Try
+        End Try
+    End Sub
+
+    ' ---------- 28. 多处 BepInEx 段时选对的那处 ----------
+    Private Sub TestMultiBepInEx()
+        Console.WriteLine("[28] 多处 BepInEx 段：优先 plugins/patchers/core/config 那处")
+        Dim work As String = Path.Combine(ModBase.DataDir(), "selftest-multi")
+        Try
+            If Directory.Exists(work) Then Directory.Delete(work, True)
+        Catch ex As Exception
+        End Try
+        Try
+            Dim gameDir As String = Path.Combine(work, "game")
+            Directory.CreateDirectory(gameDir)
+            File.WriteAllText(Path.Combine(gameDir, ModGame.ExeName), "MZ fake")
+            Dim g As New GameInfo(gameDir)
+
+            ' docs\BepInEx\ 只是说明文本；mod\BepInEx\plugins 才是真货
+            Dim zipPath As String = Path.Combine(work, "Multi.zip")
+            Using fs As New FileStream(zipPath, FileMode.Create)
+                Using zip As New System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create)
+                    For Each n As String In New String() {
+                        "docs/BepInEx/readme.txt",
+                        "docs/BepInEx/notes.txt",
+                        "mod/BepInEx/plugins/RealMod/RealMod.dll",
+                        "mod/BepInEx/patchers/RealPatcher.dll"
+                    }
+                        Dim e As System.IO.Compression.ZipArchiveEntry = zip.CreateEntry(n)
+                        Using w As New StreamWriter(e.Open()) : w.Write(n) : End Using
+                    Next
+                End Using
+            End Using
+
+            Dim r As ArchiveInstallResult = ModArchive.InstallArchive(g, zipPath, "Multi")
+            Check("选中了 mod\ 那一处", r.Kind = ArchiveInstallKind.GameRootLayout, r.Kind.ToString())
+            Check("真插件到位", File.Exists(Path.Combine(g.PluginsDir, "RealMod", "RealMod.dll")), "")
+            Check("patcher 到位", File.Exists(Path.Combine(g.BepInExDir, "patchers", "RealPatcher.dll")), "")
+            Check("说明目录没被铺到根下", Not File.Exists(Path.Combine(g.Dir, "BepInEx", "readme.txt")), "")
+            ' docs\ 下的文件全部跳过（含 notes.txt 与 readme.txt）
+            Check("跳过了说明目录里的文件", r.Skipped.Count >= 2, String.Join(",", r.Skipped.ToArray()))
         Finally
             Try
                 If Directory.Exists(work) Then Directory.Delete(work, True)
