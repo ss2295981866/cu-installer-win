@@ -36,6 +36,10 @@ Public Module TestProgram
 
     Public Function Main(args As String()) As Integer
         Console.OutputEncoding = Text.Encoding.UTF8
+        If args.Length >= 3 AndAlso String.Equals(args(0), "--install", StringComparison.OrdinalIgnoreCase) Then
+            Return InstallProbe(args(1), args(2), If(args.Length > 3, args(3), ""))
+        End If
+
         Dim gameDir As String = If(args.Length > 0, args(0), DefaultTestGameDir())
         Console.WriteLine("CU Installer 模块自检")
         Console.WriteLine("测试游戏目录：" & gameDir)
@@ -68,6 +72,7 @@ Public Module TestProgram
         Run("23", Sub() TestFilter())
         Run("24", Sub() TestUnknownVersion())
         Run("25", Sub() TestDeleteEntry())
+        Run("26", Sub() TestShellLayout())
 
         Console.WriteLine("")
         Console.WriteLine("结果：通过 " & _pass & " 项，失败 " & _fail & " 项，跳过 " & _skip & " 项")
@@ -1232,4 +1237,137 @@ Public Module TestProgram
             End Try
         End Try
     End Sub
+    ' ---------- 26. 带外壳目录的包（mod\BepInEx\...） ----------
+    Private Sub TestShellLayout()
+        Console.WriteLine("[26] 安装布局：BepInEx 在子目录里也要铺到游戏根")
+        Dim work As String = Path.Combine(ModBase.DataDir(), "selftest-shell")
+        Try
+            If Directory.Exists(work) Then Directory.Delete(work, True)
+        Catch ex As Exception
+        End Try
+        Try
+            Dim gameDir As String = Path.Combine(work, "game")
+            Directory.CreateDirectory(gameDir)
+            File.WriteAllText(Path.Combine(gameDir, ModGame.ExeName), "MZ fake")
+            Dim g As New GameInfo(gameDir)
+
+            ' 造一个和 Together 一样结构的 zip：mod\BepInEx\plugins\Together\*.dll + patchers
+            Dim zipPath As String = Path.Combine(work, "Together.zip")
+            Using fs As New FileStream(zipPath, FileMode.Create)
+                Using zip As New System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create)
+                    Dim names As String() = {
+                        "CHANGELOG.txt",
+                        "mod/BepInEx/plugins/Together/CasualtiesMP.dll",
+                        "mod/BepInEx/plugins/Together/opus.dll",
+                        "mod/BepInEx/patchers/CT_AutoUpdateApplier.dll"
+                    }
+                    For Each n As String In names
+                        Dim e As System.IO.Compression.ZipArchiveEntry = zip.CreateEntry(n)
+                        Using w As New StreamWriter(e.Open()) : w.Write(n) : End Using
+                    Next
+                End Using
+            End Using
+
+            Dim r As ArchiveInstallResult = ModArchive.InstallArchive(g, zipPath, "Together")
+            Check("识别为根目录布局", r.Kind = ArchiveInstallKind.GameRootLayout, r.Kind.ToString())
+            Check("shell 前缀被去掉", r.TargetDir = gameDir, r.TargetDir)
+            Check("plugins\Together 下的 dll 到位",
+                  File.Exists(Path.Combine(g.PluginsDir, "Together", "CasualtiesMP.dll")) AndAlso
+                  File.Exists(Path.Combine(g.PluginsDir, "Together", "opus.dll")), "")
+            Check("patchers 也铺到根", File.Exists(Path.Combine(g.BepInExDir, "patchers", "CT_AutoUpdateApplier.dll")), "")
+            Check("没有多套一层 plugins\<名字>\BepInEx",
+                  Not Directory.Exists(Path.Combine(g.PluginsDir, "Together", "BepInEx")), "")
+            Check("CHANGELOG 被跳过", r.Skipped.Count = 1, String.Join(",", r.Skipped.ToArray()))
+            Check("写入文件数 = 3", r.Written = 3, r.Written.ToString())
+
+            ' 回归：根目录就是 BepInEx\ 的包
+            Dim zip2 As String = Path.Combine(work, "Root.zip")
+            Using fs As New FileStream(zip2, FileMode.Create)
+                Using zip As New System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create)
+                    Dim e As System.IO.Compression.ZipArchiveEntry = zip.CreateEntry("BepInEx/plugins/RootMod/RootMod.dll")
+                    Using w As New StreamWriter(e.Open()) : w.Write("root") : End Using
+                End Using
+            End Using
+            Dim r2 As ArchiveInstallResult = ModArchive.InstallArchive(g, zip2, "RootMod")
+            Check("根目录布局照旧", r2.Kind = ArchiveInstallKind.GameRootLayout AndAlso
+                                    File.Exists(Path.Combine(g.PluginsDir, "RootMod", "RootMod.dll")), r2.Kind.ToString())
+
+            ' 回归：纯 dll 包 → 进 plugins\<名字>\
+            Dim zip3 As String = Path.Combine(work, "Plain.zip")
+            Using fs As New FileStream(zip3, FileMode.Create)
+                Using zip As New System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create)
+                    Dim e As System.IO.Compression.ZipArchiveEntry = zip.CreateEntry("Plain.dll")
+                    Using w As New StreamWriter(e.Open()) : w.Write("plain") : End Using
+                End Using
+            End Using
+            Dim r3 As ArchiveInstallResult = ModArchive.InstallArchive(g, zip3, "PlainMod")
+            Check("纯 dll 包仍收进子文件夹", r3.Kind = ArchiveInstallKind.PluginFiles AndAlso
+                                            File.Exists(Path.Combine(g.PluginsDir, "PlainMod", "Plain.dll")), r3.Kind.ToString())
+
+            ' 回归：单 dll 直链
+            Dim singleDll As String = Path.Combine(work, "Single.dll")
+            File.WriteAllText(singleDll, "single")
+            Dim r4 As ArchiveInstallResult = ModArchive.InstallSingleFile(g, singleDll, "SingleMod", "Single.dll")
+            Check("单 dll 直链照旧", File.Exists(Path.Combine(g.PluginsDir, "SingleMod", "Single.dll")), r4.TargetDir)
+
+            ' 回归：语言包目录（CasualtiesUnknown_Data\Lang）也在外壳里
+            Dim zip4 As String = Path.Combine(work, "Lang.zip")
+            Using fs As New FileStream(zip4, FileMode.Create)
+                Using zip As New System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create)
+                    Dim e1 As System.IO.Compression.ZipArchiveEntry = zip.CreateEntry("BepInEx/plugins/LangMod/LangMod.dll")
+                    Using w As New StreamWriter(e1.Open()) : w.Write("x") : End Using
+                    Dim e2 As System.IO.Compression.ZipArchiveEntry = zip.CreateEntry("CasualtiesUnknown_Data/Lang/zh.json")
+                    Using w As New StreamWriter(e2.Open()) : w.Write("{}") : End Using
+                End Using
+            End Using
+            Dim r5 As ArchiveInstallResult = ModArchive.InstallArchive(g, zip4, "LangMod")
+            Check("语言包目录一起铺开", File.Exists(Path.Combine(g.Dir, "CasualtiesUnknown_Data", "Lang", "zh.json")), "")
+        Finally
+            Try
+                If Directory.Exists(work) Then Directory.Delete(work, True)
+            Catch ex As Exception
+            End Try
+        End Try
+    End Sub
+
+    ''' <summary>开发/验收用：按真实安装逻辑装一个压缩包，打印落点。</summary>
+    Private Function InstallProbe(zipPath As String, gameDir As String, displayName As String) As Integer
+        If Not File.Exists(zipPath) Then
+            Console.WriteLine("找不到压缩包：" & zipPath)
+            Return 2
+        End If
+        If Not Directory.Exists(gameDir) Then
+            Console.WriteLine("找不到游戏目录：" & gameDir)
+            Return 2
+        End If
+        Try
+            Dim name As String = If(displayName.Length > 0, displayName, Path.GetFileNameWithoutExtension(zipPath))
+            Dim g As New GameInfo(gameDir)
+            Console.WriteLine("压缩包：" & zipPath)
+            Console.WriteLine("游戏目录：" & gameDir & "   识别到游戏=" & g.IsValid)
+            Dim r As ArchiveInstallResult = ModArchive.InstallArchive(g, zipPath, name)
+            Console.WriteLine("Kind      = " & r.Kind.ToString())
+            Console.WriteLine("Written   = " & r.Written)
+            Console.WriteLine("TargetDir = " & r.TargetDir)
+            Console.WriteLine("Message   = " & r.Message)
+            Console.WriteLine("跳过 " & r.Skipped.Count & " 个：")
+            For Each s As String In r.Skipped
+                Console.WriteLine("  - " & s)
+            Next
+            Console.WriteLine("")
+            Console.WriteLine("---- BepInEx / Lang 落点 ----")
+            Dim rootDir As String = g.Dir
+            For Each item As String In Directory.GetFiles(rootDir, "*", SearchOption.AllDirectories)
+                Dim rel As String = item.Substring(rootDir.Length).TrimStart(IO.Path.DirectorySeparatorChar)
+                If rel.StartsWith("BepInEx", StringComparison.OrdinalIgnoreCase) OrElse rel.StartsWith("CasualtiesUnknown_Data", StringComparison.OrdinalIgnoreCase) Then
+                    Console.WriteLine("  " & rel)
+                End If
+            Next
+            Return 0
+        Catch ex As Exception
+            Console.WriteLine("安装失败：" & ex.GetType().Name & " :: " & ex.Message)
+            Return 1
+        End Try
+    End Function
+
 End Module
