@@ -562,6 +562,9 @@ Public Class PageOnline
         If m.Adult Then titleRow.Children.Add(MakeChip("成人内容", "BrushWarn"))
         If Not m.HasFiles Then titleRow.Children.Add(MakeChip("无文件", "BrushSub"))
         AddCompatChips(titleRow, m)
+        If m.BepInExMin.Length > 0 AndAlso Not ModBepInEx.MeetsMin(ModMain.Game, m.BepInExMin) Then
+            titleRow.Children.Add(MakeChip("需 BepInEx " & m.BepInExMin, "BrushWarn"))
+        End If
         left.Children.Add(titleRow)
 
         Dim meta As New TextBlock()
@@ -724,6 +727,20 @@ Public Class PageOnline
             MyMsg.Info(FormMain.Current, "先选游戏目录", "回到「主页」选择包含 CasualtiesUnknown.exe 的文件夹，再回来下载。")
             Return
         End If
+        ' 检查 BepInEx 版本要求（索引里的 bepinex_min）
+        If m.BepInExMin.Length > 0 AndAlso Not ModBepInEx.MeetsMin(ModMain.Game, m.BepInExMin) Then
+            Dim ask As Boolean = MyMsg.Confirm(FormMain.Current, "需要的 BepInEx 版本更高",
+                                                "「" & m.Name & "」要求 BepInEx ≥ " & m.BepInExMin & "，" & vbCrLf &
+                                                "你现在装的是 " & ModBepInEx.InstalledVersion(ModMain.Game) & "。" & vbCrLf & vbCrLf &
+                                                "建议先去「主页」把 BepInEx 装/更新到最新，再回来安装。" & vbCrLf &
+                                                "仍然继续安装吗？", "仍然安装", "先去更新")
+            If Not ask Then
+                Dim fm As FormMain = FormMain.Current
+                If fm IsNot Nothing Then fm.GoToPage(0)
+                Return
+            End If
+        End If
+
         SetBusy(True)
         _installingId = m.Id
         BuildRows()
@@ -812,6 +829,18 @@ Public Class PageOnline
                          End If
 
                          Ui(Sub() SetStatus("下载完成，正在安装…"))
+                         ' 重装同一个模组时先清掉旧的那份，避免 plugins 里堆出「可见陷阱 (2)(3)…」
+                         Dim previous As ModInstallRef = ModInstalls.Find(item.Id)
+                         If previous IsNot Nothing AndAlso Not String.IsNullOrEmpty(previous.Target) Then
+                             Try
+                                 If IO.Directory.Exists(previous.Target) OrElse IO.File.Exists(previous.Target) Then
+                                     ModPlugins.DeleteEntry(game.PluginsDir, previous.Target)
+                                     ModBase.LogInfo("重装前已移除旧版本：" & previous.Target)
+                                 End If
+                             Catch ex As Exception
+                                 ModBase.LogWarn("移除旧版本失败（继续安装）：" & ex.Message)
+                             End Try
+                         End If
                          Dim result As ArchiveInstallResult
                          If isDll Then
                              result = ModArchive.InstallSingleFile(game, target, item.Name, dl.FileName, item.Id)
