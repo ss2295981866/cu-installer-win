@@ -1498,12 +1498,15 @@ Public Module TestProgram
             Dim staging As String = Path.Combine(work, "staging")
             Directory.CreateDirectory(staging)
             File.WriteAllText(Path.Combine(staging, "CUInstaller.exe"), "fake")
-            Dim script As String = ModSelfUpdate.WriteUpdaterScript(staging, Path.Combine(work, "app"), "CUInstaller.exe")
+            Dim script As String = ModSelfUpdate.WriteUpdaterScript(staging, Path.Combine(work, "app"), "CUInstaller.exe",
+                                                                   System.Diagnostics.Process.GetCurrentProcess().Id)
             Check("更新脚本已生成", File.Exists(script), script)
             Dim text As String = File.ReadAllText(script)
-            Check("脚本会等进程退出", text.Contains("tasklist") AndAlso text.Contains("waitloop"), "")
-            Check("脚本会覆盖并重启", text.Contains("robocopy") AndAlso text.Contains("start "), "")
-            Check("脚本自删", text.Contains("del ""%~f0"""), "")
+            Check("更新脚本是 PowerShell 脚本", script.EndsWith(".ps1"), script)
+            Check("脚本会等进程退出", text.Contains("Get-Process -Id") AndAlso text.Contains("Start-Sleep"), "")
+            Check("脚本会覆盖并校验", text.Contains("robocopy") AndAlso text.Contains("Get-FileHash"), "")
+            Check("脚本会重启并清理", text.Contains("Start-Process") AndAlso text.Contains("Remove-Item"), "")
+            Check("脚本写 UTF-8 BOM", File.ReadAllBytes(script)(0) = &HEF AndAlso File.ReadAllBytes(script)(1) = &HBB, "")
 
             ' 解压更新包
             Dim zipPath As String = Path.Combine(work, "pkg.zip")
