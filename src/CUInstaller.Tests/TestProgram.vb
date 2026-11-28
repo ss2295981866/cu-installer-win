@@ -37,7 +37,7 @@ Public Module TestProgram
     Public Function Main(args As String()) As Integer
         Console.OutputEncoding = Text.Encoding.UTF8
         If args.Length >= 3 AndAlso String.Equals(args(0), "--install", StringComparison.OrdinalIgnoreCase) Then
-            Return InstallProbe(args(1), args(2), If(args.Length > 3, args(3), ""), If(args.Length > 4, args(4), ""))
+            Return InstallProbe(args(1), args(2), If(args.Length > 3, args(3), ""))
         End If
 
         Dim gameDir As String = If(args.Length > 0, args(0), DefaultTestGameDir())
@@ -75,6 +75,7 @@ Public Module TestProgram
         Run("26", Sub() TestShellLayout())
         Run("27", Sub() TestAsciiFolderName())
         Run("28", Sub() TestMultiBepInEx())
+        Run("29", Sub() TestSelfUpdate())
 
         Console.WriteLine("")
         Console.WriteLine("结果：通过 " & _pass & " 项，失败 " & _fail & " 项，跳过 " & _skip & " 项")
@@ -134,8 +135,20 @@ Public Module TestProgram
         Dim g As New GameInfo(gameDir)
         Check("识别已安装 BepInEx", ModBepInEx.IsInstalled(g), "core\BepInEx.dll")
         Dim v As String = ModBepInEx.InstalledVersion(g)
-        Check("读出 .cu_version = 5.4.23.5", v = "5.4.23.5", "读到 " & v)
-        Check("判定为「可更新」", ModBepInEx.GetState(g) = BepInExState.Outdated, ModBepInEx.GetState(g).ToString())
+        ' 断言跟「标记文件里写了什么」比，而不是写死 5.4.23.5：
+        ' 测试目录的 BepInEx 可能被装成任意版本，写死会让用例随环境漂移。
+        Dim markerFile As String = Path.Combine(g.BepInExDir, ".cu_version")
+        Dim marker As String = If(File.Exists(markerFile), File.ReadAllText(markerFile).Trim(), "")
+        Check("读出已装版本", v.Length > 0, "读到 " & v)
+        If marker.Length > 0 Then
+            Check("版本与标记文件一致", v = marker, "读到 " & v & "，文件 " & marker)
+            Dim expected As BepInExState = If(ModBepInEx.CompareVersion(marker, ModBepInEx.BundledVersion) < 0,
+                                              BepInExState.Outdated, BepInExState.Latest)
+            Check("状态与版本比较一致", ModBepInEx.GetState(g) = expected,
+                  ModBepInEx.GetState(g).ToString() & "（期望 " & expected.ToString() & "）")
+        Else
+            Skipped("标记文件存在性", "测试目录没有 .cu_version")
+        End If
     End Sub
 
     ' ---------- 2. JSON ----------
@@ -1332,46 +1345,6 @@ Public Module TestProgram
         End Try
     End Sub
 
-    ''' <summary>开发/验收用：按真实安装逻辑装一个压缩包，打印落点。</summary>
-    Private Function InstallProbe(zipPath As String, gameDir As String, displayName As String, folderId As String) As Integer
-        If Not File.Exists(zipPath) Then
-            Console.WriteLine("找不到压缩包：" & zipPath)
-            Return 2
-        End If
-        If Not Directory.Exists(gameDir) Then
-            Console.WriteLine("找不到游戏目录：" & gameDir)
-            Return 2
-        End If
-        Try
-            Dim name As String = If(displayName.Length > 0, displayName, Path.GetFileNameWithoutExtension(zipPath))
-            Dim g As New GameInfo(gameDir)
-            Console.WriteLine("压缩包：" & zipPath)
-            Console.WriteLine("游戏目录：" & gameDir & "   识别到游戏=" & g.IsValid)
-            Dim r As ArchiveInstallResult = ModArchive.InstallArchive(g, zipPath, name, folderId)
-            Console.WriteLine("Kind      = " & r.Kind.ToString())
-            Console.WriteLine("Written   = " & r.Written)
-            Console.WriteLine("TargetDir = " & r.TargetDir)
-            Console.WriteLine("Message   = " & r.Message)
-            Console.WriteLine("跳过 " & r.Skipped.Count & " 个：")
-            For Each s As String In r.Skipped
-                Console.WriteLine("  - " & s)
-            Next
-            Console.WriteLine("")
-            Console.WriteLine("---- BepInEx / Lang 落点 ----")
-            Dim rootDir As String = g.Dir
-            For Each item As String In Directory.GetFiles(rootDir, "*", SearchOption.AllDirectories)
-                Dim rel As String = item.Substring(rootDir.Length).TrimStart(IO.Path.DirectorySeparatorChar)
-                If rel.StartsWith("BepInEx", StringComparison.OrdinalIgnoreCase) OrElse rel.StartsWith("CasualtiesUnknown_Data", StringComparison.OrdinalIgnoreCase) Then
-                    Console.WriteLine("  " & rel)
-                End If
-            Next
-            Return 0
-        Catch ex As Exception
-            Console.WriteLine("安装失败：" & ex.GetType().Name & " :: " & ex.Message)
-            Return 1
-        End Try
-    End Function
-
     ' ---------- 27. 安装目录名必须是 ASCII ----------
     Private Sub TestAsciiFolderName()
         Console.WriteLine("[27] 安装目录用索引 id（ASCII），中文名只用于显示")
@@ -1449,6 +1422,120 @@ Public Module TestProgram
             Check("说明目录没被铺到根下", Not File.Exists(Path.Combine(g.Dir, "BepInEx", "readme.txt")), "")
             ' docs\ 下的文件全部跳过（含 notes.txt 与 readme.txt）
             Check("跳过了说明目录里的文件", r.Skipped.Count >= 2, String.Join(",", r.Skipped.ToArray()))
+        Finally
+            Try
+                If Directory.Exists(work) Then Directory.Delete(work, True)
+            Catch ex As Exception
+            End Try
+        End Try
+    End Sub
+
+    ''' <summary>开发/验收用：按真实安装逻辑装一个压缩包，打印落点。</summary>
+    Private Function InstallProbe(zipPath As String, gameDir As String, displayName As String) As Integer
+        If Not File.Exists(zipPath) Then
+            Console.WriteLine("找不到压缩包：" & zipPath)
+            Return 2
+        End If
+        If Not Directory.Exists(gameDir) Then
+            Console.WriteLine("找不到游戏目录：" & gameDir)
+            Return 2
+        End If
+        Try
+            Dim name As String = If(displayName.Length > 0, displayName, Path.GetFileNameWithoutExtension(zipPath))
+            Dim g As New GameInfo(gameDir)
+            Console.WriteLine("压缩包：" & zipPath)
+            Console.WriteLine("游戏目录：" & gameDir & "   识别到游戏=" & g.IsValid)
+            Dim r As ArchiveInstallResult = ModArchive.InstallArchive(g, zipPath, name)
+            Console.WriteLine("Kind      = " & r.Kind.ToString())
+            Console.WriteLine("Written   = " & r.Written)
+            Console.WriteLine("TargetDir = " & r.TargetDir)
+            Console.WriteLine("Message   = " & r.Message)
+            Console.WriteLine("跳过 " & r.Skipped.Count & " 个：")
+            For Each s As String In r.Skipped
+                Console.WriteLine("  - " & s)
+            Next
+            Console.WriteLine("")
+            Console.WriteLine("---- BepInEx / Lang 落点 ----")
+            Dim rootDir As String = g.Dir
+            For Each item As String In Directory.GetFiles(rootDir, "*", SearchOption.AllDirectories)
+                Dim rel As String = item.Substring(rootDir.Length).TrimStart(IO.Path.DirectorySeparatorChar)
+                If rel.StartsWith("BepInEx", StringComparison.OrdinalIgnoreCase) OrElse rel.StartsWith("CasualtiesUnknown_Data", StringComparison.OrdinalIgnoreCase) Then
+                    Console.WriteLine("  " & rel)
+                End If
+            Next
+            Return 0
+        Catch ex As Exception
+            Console.WriteLine("安装失败：" & ex.GetType().Name & " :: " & ex.Message)
+            Return 1
+        End Try
+    End Function
+
+    ' ---------- 29. 程序自更新（GitHub Releases） ----------
+    Private Sub TestSelfUpdate()
+        Console.WriteLine("[29] 自更新：解析 release / 版本比较 / 更新脚本")
+
+        Dim sample As String = File.ReadAllText(FixturePath("github-release.json"))
+        Dim info As ReleaseInfo = ModSelfUpdate.ParseRelease(sample)
+        Check("tag 解析", info.Tag = "v1.2.0", info.Tag)
+        Check("选中 win64 资产", info.AssetName = "CUInstaller-1.2.0-win64.zip", info.AssetName)
+        Check("资产大小", info.AssetSize = 782308, info.AssetSize.ToString())
+        Check("发布时间解析", info.PublishedAt.Length > 0, info.PublishedAt)
+
+        Check("v1.1 比 1.0 新", ModSelfUpdate.IsNewer("v1.1", "1.0"), "")
+        Check("v1.0 不算新", Not ModSelfUpdate.IsNewer("v1.0", "1.0"), "")
+        Check("v1.0.1 比 1.0 新", ModSelfUpdate.IsNewer("v1.0.1", "1.0"), "")
+        Check("空 tag 不算新", Not ModSelfUpdate.IsNewer("", "1.0"), "")
+        Check("坏 JSON 不崩", ModSelfUpdate.ParseRelease("{oops").Tag = "", "")
+
+        ' 更新脚本内容
+        Dim work As String = Path.Combine(ModBase.DataDir(), "selftest-update")
+        Try
+            If Directory.Exists(work) Then Directory.Delete(work, True)
+        Catch ex As Exception
+        End Try
+        Try
+            Directory.CreateDirectory(work)
+            Dim staging As String = Path.Combine(work, "staging")
+            Directory.CreateDirectory(staging)
+            File.WriteAllText(Path.Combine(staging, "CUInstaller.exe"), "fake")
+            Dim script As String = ModSelfUpdate.WriteUpdaterScript(staging, Path.Combine(work, "app"), "CUInstaller.exe")
+            Check("更新脚本已生成", File.Exists(script), script)
+            Dim text As String = File.ReadAllText(script)
+            Check("脚本会等进程退出", text.Contains("tasklist") AndAlso text.Contains("waitloop"), "")
+            Check("脚本会覆盖并重启", text.Contains("robocopy") AndAlso text.Contains("start "), "")
+            Check("脚本自删", text.Contains("del ""%~f0"""), "")
+
+            ' 解压更新包
+            Dim zipPath As String = Path.Combine(work, "pkg.zip")
+            Using fs As New FileStream(zipPath, FileMode.Create)
+                Using zip As New System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create)
+                    Dim e1 As System.IO.Compression.ZipArchiveEntry = zip.CreateEntry("CUInstaller.exe")
+                    Using w As New StreamWriter(e1.Open()) : w.Write("v2") : End Using
+                    Dim e2 As System.IO.Compression.ZipArchiveEntry = zip.CreateEntry("Resources/bepinex.zip")
+                    Using w As New StreamWriter(e2.Open()) : w.Write("zip") : End Using
+                End Using
+            End Using
+            Dim outDir As String = ModSelfUpdate.ExtractPackage(zipPath, "v1.2.0")
+            Check("解压出 exe", File.Exists(Path.Combine(outDir, "CUInstaller.exe")), outDir)
+            Check("解压保留子目录", File.Exists(Path.Combine(outDir, "Resources", "bepinex.zip")), "")
+
+            ' zip-slip 防护
+            Dim badZip As String = Path.Combine(work, "bad.zip")
+            Using fs As New FileStream(badZip, FileMode.Create)
+                Using zip As New System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create)
+                    Dim e As System.IO.Compression.ZipArchiveEntry = zip.CreateEntry("../../evil.txt")
+                    Using w As New StreamWriter(e.Open()) : w.Write("x") : End Using
+                End Using
+            End Using
+            Dim blocked As Boolean = False
+            Try
+                ModSelfUpdate.ExtractPackage(badZip, "evil")
+            Catch ex As IOException
+                blocked = True
+            Catch ex As Exception
+                blocked = True
+            End Try
+            Check("拒绝 ../ 逃逸", blocked AndAlso Not File.Exists(Path.Combine(work, "evil.txt")), "")
         Finally
             Try
                 If Directory.Exists(work) Then Directory.Delete(work, True)
