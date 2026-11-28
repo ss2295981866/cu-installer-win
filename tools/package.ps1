@@ -29,8 +29,26 @@ foreach ($f in @('bepinex.zip', 'NOTICE.txt', 'LICENCE-BepInEx.txt', 'LICENCE-PC
     Copy-Item (Join-Path $bin ('Resources\' + $f)) (Join-Path $stage 'Resources')
 }
 
+# 用 ZipArchive 手工打包：条目一律用正斜杠、文件名按 UTF-8 标记，
+# 避免 Compress-Archive 写出 Resources\xxx 这种非标准路径（Linux/部分解压器会解错）。
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 if (Test-Path $zip) { Remove-Item $zip -Force }
-Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal
+$fs = [IO.File]::Open($zip, [IO.FileMode]::CreateNew)
+try {
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $za = New-Object IO.Compression.ZipArchive($fs, [IO.Compression.ZipArchiveMode]::Create, $false, $utf8)
+    try {
+        foreach ($file in (Get-ChildItem $stage -Recurse -File | Sort-Object FullName)) {
+            $rel = $file.FullName.Substring($stage.Length + 1).Replace('\', '/')
+            $entry = $za.CreateEntry($rel, [IO.Compression.CompressionLevel]::Optimal)
+            $es = $entry.Open()
+            try {
+                $bytes = [IO.File]::ReadAllBytes($file.FullName)
+                $es.Write($bytes, 0, $bytes.Length)
+            } finally { $es.Dispose() }
+        }
+    } finally { $za.Dispose() }
+} finally { $fs.Dispose() }
 
 # 解压副本（best effort）
 $synced = $true
