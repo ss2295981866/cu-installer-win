@@ -1,6 +1,6 @@
 # CU Installer（未知伤亡管理器）· Windows 版
 
-> **下载**：[Releases · 最新版](https://github.com/ss2295981866/cu-installer-win/releases/latest)（当前 v1.0）
+> **下载**：[Releases · 最新版](https://github.com/ss2295981866/cu-installer-win/releases/latest)（当前 v1.1）
 > **模组索引**：[rblh.cn/cu/mods.json](https://rblh.cn/cu/mods.json)　·　**运行 Wiki**：[wiki.rblh.cn](https://wiki.rblh.cn/)
 
 《Casualties Unknown》的 Windows 安装与模组管理工具：选目录 → 一键装 BepInEx → 在线找模组 → 开玩。
@@ -53,7 +53,7 @@
 
 | 文档 | 用途 |
 |---|---|
-| [RELEASE-NOTES-1.0.md](RELEASE-NOTES-1.0.md) | 对外发布说明（功能 / 系统要求 / 已知问题 / 卸载） |
+| [RELEASE-NOTES-1.1.md](RELEASE-NOTES-1.1.md) | 对外发布说明（功能 / 系统要求 / 已知问题 / 卸载） |
 | [docs/发布检查清单.md](docs/发布检查清单.md) | 公开发布前的逐项核对 |
 | [docs/隐私与联网说明.md](docs/隐私与联网说明.md) | 写了哪些目录、连哪些域名 |
 | [docs/download.html](docs/download.html) | 可直接放到站点的静态下载页 |
