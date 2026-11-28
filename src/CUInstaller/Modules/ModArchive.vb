@@ -41,7 +41,8 @@ Public Module ModArchive
     End Function
 
     ''' <summary>安装一个下载好的压缩包。</summary>
-    Public Function InstallArchive(game As GameInfo, archivePath As String, displayName As String) As ArchiveInstallResult
+    Public Function InstallArchive(game As GameInfo, archivePath As String, displayName As String,
+                                   Optional folderId As String = "") As ArchiveInstallResult
         If game Is Nothing OrElse Not game.HasDir Then Throw New InvalidOperationException("请先选择游戏目录。")
         If Not game.IsValid Then Throw New InvalidOperationException("目录里没有 " & ModGame.ExeName & "，无法安装。")
         If String.IsNullOrEmpty(archivePath) OrElse Not File.Exists(archivePath) Then Throw New FileNotFoundException("文件不存在：" & archivePath)
@@ -51,7 +52,7 @@ Public Module ModArchive
             Dim tmp As String = NewTempDir("cu-mod")
             Try
                 ExtractZip(archivePath, tmp)
-                Return InstallFolder(game, tmp, displayName)
+                Return InstallFolder(game, tmp, displayName, folderId)
             Finally
                 ModBase.DeleteTree(tmp)
             End Try
@@ -61,7 +62,7 @@ Public Module ModArchive
             Dim tmp As String = NewTempDir("cu-mod")
             Try
                 If TryExtractWithTar(archivePath, tmp) Then
-                    Dim r As ArchiveInstallResult = InstallFolder(game, tmp, displayName)
+                    Dim r As ArchiveInstallResult = InstallFolder(game, tmp, displayName, folderId)
                     r.Message &= "（" & ext.TrimStart("."c) & " 由系统 tar 解出）"
                     Return r
                 End If
@@ -78,15 +79,15 @@ Public Module ModArchive
 
     ''' <summary>Release 里直接给 dll 的情况：装进 plugins\<名字>\。</summary>
     Public Function InstallSingleFile(game As GameInfo, filePath As String, displayName As String,
-                                      Optional fileNameOverride As String = "") As ArchiveInstallResult
+                                      Optional fileNameOverride As String = "",
+                                      Optional folderId As String = "") As ArchiveInstallResult
         If game Is Nothing OrElse Not game.HasDir Then Throw New InvalidOperationException("请先选择游戏目录。")
         If Not game.IsValid Then Throw New InvalidOperationException("目录里没有 " & ModGame.ExeName & "，无法安装。")
         If String.IsNullOrEmpty(filePath) OrElse Not File.Exists(filePath) Then Throw New FileNotFoundException("文件不存在：" & filePath)
         Dim ext As String = ExtensionOf(filePath)
         If ext <> ".dll" Then Throw New NotSupportedException("只支持单个 .dll 或 zip/7z/rar 压缩包，这个是 " & ext)
 
-        Dim folderName As String = If(String.IsNullOrWhiteSpace(displayName), "下载的模组", displayName)
-        Dim target As String = UniqueFolder(Path.Combine(game.PluginsDir, SanitizeFolderName(folderName)))
+        Dim target As String = UniqueFolder(Path.Combine(game.PluginsDir, DiskFolderName(displayName, folderId)))
         Directory.CreateDirectory(target)
         Dim wanted As String = If(String.IsNullOrWhiteSpace(fileNameOverride), Path.GetFileName(filePath), fileNameOverride.Trim())
         wanted = SanitizeFolderName(Path.GetFileName(wanted))
@@ -126,7 +127,8 @@ Public Module ModArchive
     End Function
 
     ''' <summary>把一个已经解开的目录装进游戏。</summary>
-    Public Function InstallFolder(game As GameInfo, folder As String, displayName As String) As ArchiveInstallResult
+    Public Function InstallFolder(game As GameInfo, folder As String, displayName As String,
+                                  Optional folderId As String = "") As ArchiveInstallResult
         If Not Directory.Exists(folder) Then Throw New DirectoryNotFoundException("解压目录不存在：" & folder)
         Dim result As New ArchiveInstallResult()
 
@@ -184,8 +186,7 @@ Public Module ModArchive
         result.Kind = ArchiveInstallKind.PluginFiles
 
         Dim stripPrefix As String = CommonTopFolder(folder, dlls)
-        Dim folderName As String = If(String.IsNullOrWhiteSpace(displayName), "在线模组", displayName)
-        Dim target2 As String = UniqueFolder(Path.Combine(game.PluginsDir, SanitizeFolderName(folderName)))
+        Dim target2 As String = UniqueFolder(Path.Combine(game.PluginsDir, DiskFolderName(displayName, folderId)))
         Directory.CreateDirectory(target2)
 
         For Each f As String In dlls
@@ -297,6 +298,30 @@ Public Module ModArchive
             If Not Directory.Exists(candidate) AndAlso Not File.Exists(candidate) Then Return candidate
         Next
         Return basePath & " (" & Guid.NewGuid().ToString("N").Substring(0, 4) & ")"
+    End Function
+
+    ''' <summary>
+    ''' 装到磁盘上的目录名要尽量 ASCII：Unity/Mono 对非 ASCII 路径不友好，
+    ''' 有些模组按自身目录找资源，中文目录名会直接报错。
+    ''' 优先用索引 id（纯英文 slug）；没有 id 才退回原显示名。
+    ''' </summary>
+    Public Function DiskFolderName(displayName As String, idOrSlug As String) As String
+        Dim cand As String = If(idOrSlug, "").Trim()
+        If cand.Length > 0 AndAlso IsAsciiName(cand) Then Return SanitizeFolderName(cand)
+
+        Dim s As String = If(displayName, "").Trim()
+        If IsAsciiName(s) AndAlso s.Length > 0 Then Return SanitizeFolderName(s)
+
+        ' 没有 id、名字又是中文（本地拖进来的包）：保持原名，别硬凑成 mod/mod2
+        Return SanitizeFolderName(s)
+    End Function
+
+    Private Function IsAsciiName(s As String) As Boolean
+        If String.IsNullOrEmpty(s) Then Return False
+        For Each c As Char In s
+            If AscW(c) > 127 Then Return False
+        Next
+        Return True
     End Function
 
     Public Function SanitizeFolderName(name As String) As String
