@@ -6,6 +6,23 @@ Imports System.Windows.Media
 
 Public Class PageMod
 
+    ''' <summary>已装目录 → 中文显示名（磁盘目录名是英文 slug，界面仍显示中文名）。</summary>
+    Private _displayNames As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+
+    Private Sub ReloadDisplayNames()
+        Try
+            _displayNames = New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+            For Each r As ModInstallRef In ModInstalls.Load()
+                If r IsNot Nothing AndAlso Not String.IsNullOrEmpty(r.Target) AndAlso Not String.IsNullOrEmpty(r.Name) Then
+                    Dim key As String = IO.Path.GetFullPath(r.Target).TrimEnd(IO.Path.DirectorySeparatorChar)
+                    _displayNames(key) = r.Name
+                End If
+            Next
+        Catch ex As Exception
+            _displayNames = New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+        End Try
+    End Sub
+
     Public Overrides ReadOnly Property Title As String
         Get
             Return "模组"
@@ -118,6 +135,7 @@ Public Class PageMod
     Private Sub BuildRows()
         If ListMods Is Nothing Then Return
         ListMods.Children.Clear()
+        ReloadDisplayNames()
 
         If ModMain.Game Is Nothing OrElse Not ModMain.Game.IsValid Then
             LabSummary.Text = ""
@@ -187,7 +205,14 @@ Public Class PageMod
         titleRow.Orientation = Orientation.Horizontal
 
         Dim name As New TextBlock()
-        name.Text = m.Name
+        Dim shownName As String = m.Name
+        Try
+            Dim key As String = IO.Path.GetFullPath(m.FullPath).TrimEnd(IO.Path.DirectorySeparatorChar)
+            Dim mapped As String = ""
+            If _displayNames.TryGetValue(key, mapped) AndAlso mapped.Length > 0 Then shownName = mapped
+        Catch ex As Exception
+        End Try
+        name.Text = shownName
         name.FontWeight = FontWeights.SemiBold
         name.VerticalAlignment = VerticalAlignment.Center
         titleRow.Children.Add(name)
@@ -384,6 +409,7 @@ Public Class PageMod
             MyMsg.Info(FormMain.Current, "先选游戏目录", "回到「主页」选择包含 CasualtiesUnknown.exe 的文件夹。")
             Return
         End If
+        ReloadDisplayNames()
         Dim mods As List(Of PluginInfo) = ModPlugins.Scan(ModMain.Game)
         Dim changed As Integer = 0
         Dim failed As Integer = 0
