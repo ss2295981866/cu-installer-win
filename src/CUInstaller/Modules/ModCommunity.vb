@@ -21,6 +21,8 @@ Public Class CommunityMod
     Public Property Tags As New List(Of String)()
     ''' <summary>兼容性标记，例如 release / demo-7.0.1 / unknown（索引里的 compat 字段）。</summary>
     Public Property CompatTags As New List(Of String)()
+    '' <summary>要求的最低 BepInEx 版本（站点可选的 bepinex_min 字段）。</summary>
+    Public Property BepInExMin As String = ""
     Public Property ReleaseDate As String = ""
     ''' <summary>被哪个 id 取代（站长改 id / 合并条目时用）。</summary>
     Public Property ReplacedBy As String = ""
@@ -353,6 +355,7 @@ Public Module ModCommunity
             m.Mirrors = ReadStringList(d, "mirrors")
             m.Tags = ReadStringList(d, "tags")
             m.CompatTags = ReadStringList(d, "compat")
+            m.BepInExMin = ModNexus.GetText(d, "bepinex_min")
             m.ReleaseDate = ModNexus.GetText(d, "release_date")
             m.ReplacedBy = ModNexus.GetText(d, "replaced_by")
             m.Changelog = ModNexus.GetText(d, "changelog")
