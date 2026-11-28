@@ -20,6 +20,8 @@ Public Class PageOnline
     Private _fInstall As String = ""
     ''' <summary>状态行基础文案（筛选后要追加计数）。</summary>
     Private _statusText As String = ""
+    ''' <summary>正在下载/安装的模组 id（列表里把那一行显示成「安装中」）。</summary>
+    Private _installingId As String = ""
 
     Public Overrides ReadOnly Property Title As String
         Get
@@ -599,10 +601,27 @@ Public Class PageOnline
         actions.VerticalAlignment = VerticalAlignment.Center
         Grid.SetColumn(actions, 1)
 
+        Dim installing As Boolean = _installingId.Length > 0 AndAlso
+                                    String.Equals(m.Id, _installingId, StringComparison.OrdinalIgnoreCase)
         Dim installedRef As ModInstallRef = Nothing
         Dim isInstalled As Boolean = m.Source = OnlineSource.Community AndAlso _installed.TryGetValue(m.Id, installedRef)
 
-        If isInstalled Then
+        If installing Then
+            ' 正在下载/安装这一行：显示进度态，不再是按钮
+            Dim busyChip As New Border()
+            busyChip.CornerRadius = New CornerRadius(4)
+            busyChip.Padding = New Thickness(8, 4, 8, 4)
+            busyChip.MinWidth = 92
+            busyChip.SetResourceReference(Border.BackgroundProperty, "BrushAccentSoft")
+            Dim busyText As New TextBlock()
+            busyText.FontSize = 12
+            busyText.HorizontalAlignment = HorizontalAlignment.Center
+            busyText.SetResourceReference(TextBlock.ForegroundProperty, "BrushAccent")
+            busyText.FontWeight = FontWeights.SemiBold
+            busyText.Text = "安装中…"
+            busyChip.Child = busyText
+            actions.Children.Add(busyChip)
+        ElseIf isInstalled Then
             ' 已装过：显示绿色「已安装」，不再是按钮
             Dim done As New Border()
             done.CornerRadius = New CornerRadius(4)
@@ -706,6 +725,8 @@ Public Class PageOnline
             Return
         End If
         SetBusy(True)
+        _installingId = m.Id
+        BuildRows()
         SetStatus("正在读取「" & m.Name & "」的文件…")
         Dim game As GameInfo = ModMain.Game
         Dim item As OnlineMod = m
@@ -827,7 +848,11 @@ Public Class PageOnline
                          ModBase.LogError("在线安装失败：" & ex.ToString())
                          Ui(Sub() SetStatus(ModBase.FriendlyException(ex), "error"))
                      Finally
-                         Ui(Sub() SetBusy(False))
+                         Ui(Sub()
+                                _installingId = ""
+                                SetBusy(False)
+                                BuildRows()
+                            End Sub)
                      End Try
                  End Sub)
     End Sub
