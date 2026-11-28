@@ -37,7 +37,7 @@ Public Module TestProgram
     Public Function Main(args As String()) As Integer
         Console.OutputEncoding = Text.Encoding.UTF8
         If args.Length >= 3 AndAlso String.Equals(args(0), "--install", StringComparison.OrdinalIgnoreCase) Then
-            Return InstallProbe(args(1), args(2), If(args.Length > 3, args(3), ""))
+            Return InstallProbe(args(1), args(2), If(args.Length > 3, args(3), ""), If(args.Length > 4, args(4), ""))
         End If
 
         Dim gameDir As String = If(args.Length > 0, args(0), DefaultTestGameDir())
@@ -73,6 +73,7 @@ Public Module TestProgram
         Run("24", Sub() TestUnknownVersion())
         Run("25", Sub() TestDeleteEntry())
         Run("26", Sub() TestShellLayout())
+        Run("27", Sub() TestAsciiFolderName())
 
         Console.WriteLine("")
         Console.WriteLine("结果：通过 " & _pass & " 项，失败 " & _fail & " 项，跳过 " & _skip & " 项")
@@ -1331,7 +1332,7 @@ Public Module TestProgram
     End Sub
 
     ''' <summary>开发/验收用：按真实安装逻辑装一个压缩包，打印落点。</summary>
-    Private Function InstallProbe(zipPath As String, gameDir As String, displayName As String) As Integer
+    Private Function InstallProbe(zipPath As String, gameDir As String, displayName As String, folderId As String) As Integer
         If Not File.Exists(zipPath) Then
             Console.WriteLine("找不到压缩包：" & zipPath)
             Return 2
@@ -1345,7 +1346,7 @@ Public Module TestProgram
             Dim g As New GameInfo(gameDir)
             Console.WriteLine("压缩包：" & zipPath)
             Console.WriteLine("游戏目录：" & gameDir & "   识别到游戏=" & g.IsValid)
-            Dim r As ArchiveInstallResult = ModArchive.InstallArchive(g, zipPath, name)
+            Dim r As ArchiveInstallResult = ModArchive.InstallArchive(g, zipPath, name, folderId)
             Console.WriteLine("Kind      = " & r.Kind.ToString())
             Console.WriteLine("Written   = " & r.Written)
             Console.WriteLine("TargetDir = " & r.TargetDir)
@@ -1370,4 +1371,43 @@ Public Module TestProgram
         End Try
     End Function
 
+    ' ---------- 27. 安装目录名必须是 ASCII ----------
+    Private Sub TestAsciiFolderName()
+        Console.WriteLine("[27] 安装目录用索引 id（ASCII），中文名只用于显示")
+        Check("有 id 时用 id", ModArchive.DiskFolderName("可见陷阱", "casualtiesunknown-visiblehazards") = "casualtiesunknown-visiblehazards",
+              ModArchive.DiskFolderName("可见陷阱", "casualtiesunknown-visiblehazards"))
+        Check("id 优先于英文名", ModArchive.DiskFolderName("SomeMod", "mod-slug") = "mod-slug", "")
+        Check("没有 id 的英文名照用", ModArchive.DiskFolderName("VisibleHazards", "") = "VisibleHazards", "")
+        Check("没有 id 的中文名保留（本地包）", ModArchive.DiskFolderName("可见陷阱", "") = "可见陷阱", "")
+        Check("id 里的非法字符被清掉", ModArchive.DiskFolderName("x", "a/b:c") = "a b c", ModArchive.DiskFolderName("x", "a/b:c"))
+        Check("空名字给兜底", ModArchive.DiskFolderName("", "").Length > 0, ModArchive.DiskFolderName("", ""))
+
+        ' 端到端：中文显示名 + 英文 id 装出来的目录必须 ASCII
+        Dim work As String = Path.Combine(ModBase.DataDir(), "selftest-ascii")
+        Try
+            If Directory.Exists(work) Then Directory.Delete(work, True)
+        Catch ex As Exception
+        End Try
+        Try
+            Dim gameDir As String = Path.Combine(work, "game")
+            Directory.CreateDirectory(gameDir)
+            File.WriteAllText(Path.Combine(gameDir, ModGame.ExeName), "MZ fake")
+            Dim g As New GameInfo(gameDir)
+            Dim dll As String = Path.Combine(work, "Thing.dll")
+            File.WriteAllText(dll, "x")
+            Dim r As ArchiveInstallResult = ModArchive.InstallSingleFile(g, dll, "中文模组名", "Thing.dll", "cool-mod-id")
+            Dim leaf As String = Path.GetFileName(r.TargetDir)
+            Check("装出来的目录名是 id", leaf = "cool-mod-id", leaf)
+            Dim ascii As Boolean = True
+            For Each c As Char In leaf
+                If AscW(c) > 127 Then ascii = False
+            Next
+            Check("目录名全 ASCII", ascii, leaf)
+        Finally
+            Try
+                If Directory.Exists(work) Then Directory.Delete(work, True)
+            Catch ex As Exception
+            End Try
+        End Try
+    End Sub
 End Module
