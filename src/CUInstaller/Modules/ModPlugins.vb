@@ -164,6 +164,38 @@ Public Module ModPlugins
     End Function
 
     ''' <summary>
+    ''' 找出 plugins 下重复出现的 dll（同一文件名出现在多个位置）。
+    ''' 这类重复库（比如两份 CUCoreLib.dll、不同版本）会互相顶掉，模组可能直接不加载。
+    ''' </summary>
+    Public Function FindDuplicateDlls(game As GameInfo) As List(Of String)
+        Dim result As New List(Of String)()
+        If game Is Nothing OrElse Not game.IsValid Then Return result
+        Dim dirs As New List(Of String)()
+        dirs.Add(game.PluginsDir)
+        Try
+            For Each d As String In Directory.GetDirectories(game.PluginsDir)
+                dirs.Add(d)
+            Next
+        Catch ex As Exception
+        End Try
+        Dim seen As New Dictionary(Of String, Integer)(StringComparer.OrdinalIgnoreCase)
+        For Each d As String In dirs
+            Try
+                For Each f As String In Directory.GetFiles(d, "*.dll", SearchOption.TopDirectoryOnly)
+                    Dim key As String = Path.GetFileName(f)
+                    If seen.ContainsKey(key) Then seen(key) = seen(key) + 1 Else seen(key) = 1
+                Next
+            Catch ex As Exception
+            End Try
+        Next
+        For Each kv As KeyValuePair(Of String, Integer) In seen
+            If kv.Value > 1 Then result.Add(kv.Key & "（" & kv.Value & " 份）")
+        Next
+        result.Sort()
+        Return result
+    End Function
+
+    ''' <summary>
     ''' 真正删除一个模组条目（文件或文件夹）。
     ''' 只允许删 pluginsDir 下的一级子项，防止误删别处；返回删掉的文件数。
     ''' </summary>
