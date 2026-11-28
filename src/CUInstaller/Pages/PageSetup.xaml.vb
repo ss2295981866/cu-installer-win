@@ -268,4 +268,129 @@ Public Class PageSetup
         MyHint.Show("设置已重置", "ok")
     End Sub
 
+
+    ' ---------------- 程序自身的更新（GitHub Releases）----------------
+
+    Private _latestRelease As ReleaseInfo = Nothing
+
+    Private Sub CheckUpdate_Click(sender As Object, e As RoutedEventArgs)
+        If BtnCheckUpdate Is Nothing OrElse Not BtnCheckUpdate.IsEnabled Then Return
+        BtnCheckUpdate.IsEnabled = False
+        BtnCheckUpdate.Content = "检查中…"
+        If BtnDoUpdate IsNot Nothing Then BtnDoUpdate.Visibility = Visibility.Collapsed
+        If LabUpdateState IsNot Nothing Then LabUpdateState.Text = "正在查询 GitHub…"
+
+        Task.Run(Sub()
+                     Dim info As ReleaseInfo = Nothing
+                     Dim err As String = ""
+                     Try
+                         info = ModSelfUpdate.FetchLatest()
+                     Catch ex As Exception
+                         err = ModBase.FriendlyException(ex)
+                     End Try
+                     Ui(Sub()
+                            BtnCheckUpdate.IsEnabled = True
+                            BtnCheckUpdate.Content = "检查更新"
+                            If err.Length > 0 Then
+                                LabUpdateState.Text = "检查失败：" & err
+                                LabUpdateState.SetResourceReference(TextBlock.ForegroundProperty, "BrushWarn")
+                                Return
+                            End If
+                            _latestRelease = info
+                            Dim newer As Boolean = ModSelfUpdate.IsNewer(info.Tag, AppVersion)
+                            If newer Then
+                                LabUpdateState.SetResourceReference(TextBlock.ForegroundProperty, "BrushAccent")
+                                Dim when_ As String = ""
+                                Try
+                                    If info.PublishedAt.Length > 0 Then when_ = " · " & DateTime.Parse(info.PublishedAt).ToLocalTime().ToString("yyyy-MM-dd")
+                                Catch ex As Exception
+                                End Try
+                                Dim sizeText As String = If(info.AssetSize > 0, "（" & ModBase.HumanSize(info.AssetSize) & "）", "")
+                                LabUpdateState.Text = "发现新版本 " & info.Tag & "（当前 v" & AppVersion & "）" & when_ & sizeText & vbCrLf &
+                                                      "点「立即更新」会下载并替换当前程序，替换期间程序会重启。"
+                                BtnDoUpdate.Visibility = Visibility.Visible
+                            Else
+                                LabUpdateState.SetResourceReference(TextBlock.ForegroundProperty, "BrushOk")
+                                LabUpdateState.Text = "已是最新版本（v" & AppVersion & "）"
+                            End If
+                        End Sub)
+                 End Sub)
+    End Sub
+
+    Private Sub DoUpdate_Click(sender As Object, e As RoutedEventArgs)
+        Dim info As ReleaseInfo = _latestRelease
+        If info Is Nothing Then Return
+        If Not MyMsg.Confirm(FormMain.Current, "更新到 " & info.Tag & "？",
+                             "会下载 " & If(info.AssetName, "更新包") & "，解压后关闭本程序、覆盖文件再自动打开。" & vbCrLf & vbCrLf &
+                             "你的设置、安装记录、模组都不会被影响（它们不在程序目录里）。", "立即更新", "取消") Then Return
+
+        If BtnDoUpdate IsNot Nothing Then BtnDoUpdate.IsEnabled = False
+        If BtnCheckUpdate IsNot Nothing Then BtnCheckUpdate.IsEnabled = False
+
+        Task.Run(Sub()
+                     Dim staging As String = ""
+                     Dim err As String = ""
+                     Try
+                         Dim pkgDir As String = IO.Path.Combine(ModBase.DataDir(), "update")
+                         IO.Directory.CreateDirectory(pkgDir)
+                         Dim pkg As String = IO.Path.Combine(pkgDir, "pkg-" & info.Tag & ".zip")
+                         Ui(Sub()
+                                LabUpdateState.SetResourceReference(TextBlock.ForegroundProperty, "BrushSub")
+                                LabUpdateState.Text = "正在下载更新包…"
+                            End Sub)
+                         Dim progress As Action(Of Long, Long) = Sub(done As Long, total As Long)
+                                                                   If total > 0 Then
+                                                                       Ui(Sub() LabUpdateState.Text = "正在下载更新包 " & ModBase.HumanSize(done) & " / " & ModBase.HumanSize(total) & "…")
+                                                                   End If
+                                                               End Sub
+                         ModSelfUpdate.DownloadPackage(info, pkg, progress)
+                         Ui(Sub() LabUpdateState.Text = "正在解压…")
+                         staging = ModSelfUpdate.ExtractPackage(pkg, info.Tag)
+                     Catch ex As Exception
+                         err = ModBase.FriendlyException(ex)
+                     End Try
+
+                     If err.Length > 0 Then
+                         Ui(Sub()
+                                LabUpdateState.SetResourceReference(TextBlock.ForegroundProperty, "BrushWarn")
+                                LabUpdateState.Text = "更新失败：" & err
+                                If BtnDoUpdate IsNot Nothing Then BtnDoUpdate.IsEnabled = True
+                                If BtnCheckUpdate IsNot Nothing Then BtnCheckUpdate.IsEnabled = True
+                            End Sub)
+                         Return
+                     End If
+
+                     Dim scriptPath As String = ""
+                     Try
+                         scriptPath = ModSelfUpdate.WriteUpdaterScript(staging, ModBase.AppDir(), IO.Path.GetFileName(Process.GetCurrentProcess().MainModule.FileName))
+                     Catch ex As Exception
+                         err = ModBase.FriendlyException(ex)
+                     End Try
+                     If err.Length > 0 Then
+                         Ui(Sub()
+                                LabUpdateState.SetResourceReference(TextBlock.ForegroundProperty, "BrushWarn")
+                                LabUpdateState.Text = "生成更新脚本失败：" & err & "（新版本已解压在 " & staging & "）"
+                            End Sub)
+                         Return
+                     End If
+
+                     Ui(Sub()
+                            LabUpdateState.Text = "正在退出并替换程序…"
+                            Try
+                                Process.Start(New ProcessStartInfo(scriptPath) With {.UseShellExecute = True, .WindowStyle = ProcessWindowStyle.Hidden})
+                            Catch ex As Exception
+                            End Try
+                            Application.Current.Shutdown()
+                        End Sub)
+                 End Sub)
+    End Sub
+
+    Private Sub Ui(action As Action)
+        If Dispatcher.CheckAccess() Then
+            action()
+        Else
+            Dispatcher.BeginInvoke(action)
+        End If
+    End Sub
+
 End Class
