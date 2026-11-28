@@ -2,14 +2,14 @@
 # 用法： powershell -File tools\package.ps1
 # 说明：先在 dist\.stage 组装再压 zip；dist\CUInstaller-1.0 只是解压副本，
 #       被运行中的程序占用时会跳过刷新而不报错。
-param([string]$Configuration = 'Release')
+param([string]$Configuration = 'Release', [string]$Version = '1.1')
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $bin = Join-Path $root "src\CUInstaller\bin\$Configuration"
 $stage = Join-Path $root 'dist\.stage'
-$unpacked = Join-Path $root 'dist\CUInstaller-1.0'
-$zip = Join-Path $root 'dist\CUInstaller-1.0-win64.zip'
+$unpacked = Join-Path $root ('dist\CUInstaller-' + $Version)
+$zip = Join-Path $root ('dist\CUInstaller-' + $Version + '-win64.zip')
 
 if (-not (Test-Path (Join-Path $bin 'CUInstaller.exe'))) {
     throw "没找到编译产物，先构建：msbuild src\CUInstaller\CUInstaller.vbproj /t:Rebuild /p:Configuration=$Configuration"
