@@ -191,6 +191,7 @@
     <Compile Include="Modules\ModInstalls.vb" />
     <Compile Include="Modules\ModUpdates.vb" />
     <Compile Include="Modules\ModUpdater.vb" />
+    <Compile Include="Modules\ModSelfUpdate.vb" />
     <Compile Include="Modules\ModArchive.vb" />
     <Compile Include="Modules\ModMain.vb" />
   </ItemGroup>
