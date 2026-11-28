@@ -362,7 +362,8 @@ Public Class PageSetup
 
                      Dim scriptPath As String = ""
                      Try
-                         scriptPath = ModSelfUpdate.WriteUpdaterScript(staging, ModBase.AppDir(), IO.Path.GetFileName(Process.GetCurrentProcess().MainModule.FileName))
+                         Dim me_ As Process = Process.GetCurrentProcess()
+                         scriptPath = ModSelfUpdate.WriteUpdaterScript(staging, ModBase.AppDir(), IO.Path.GetFileName(me_.MainModule.FileName), me_.Id)
                      Catch ex As Exception
                          err = ModBase.FriendlyException(ex)
                      End Try
@@ -377,7 +378,11 @@ Public Class PageSetup
                      Ui(Sub()
                             LabUpdateState.Text = "正在退出并替换程序…"
                             Try
-                                Process.Start(New ProcessStartInfo(scriptPath) With {.UseShellExecute = True, .WindowStyle = ProcessWindowStyle.Hidden})
+                                Dim psi As New ProcessStartInfo("powershell.exe",
+                                    "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File """ & scriptPath & """")
+                                psi.UseShellExecute = False
+                                psi.CreateNoWindow = True
+                                Process.Start(psi)
                             Catch ex As Exception
                             End Try
                             Application.Current.Shutdown()
