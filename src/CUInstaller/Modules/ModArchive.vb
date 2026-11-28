@@ -138,15 +138,45 @@ Public Module ModArchive
         Dim sep As String = Path.DirectorySeparatorChar.ToString()
         Dim hasBepInEx As Boolean = False
         Dim shellPrefix As String = ""
+
+        ' 包里有多个 BepInEx 段时，优先选「后面紧跟 plugins/patchers/core/config」的那个，
+        ' 因为另一处可能只是作者放的说明/备份目录。没有可靠的再退回第一处。
+        Dim counts As New Dictionary(Of String, Integer)(StringComparer.OrdinalIgnoreCase)
+        Dim firstPrefix As String = Nothing
         For Each f As String In Directory.GetFiles(folder, "*", SearchOption.AllDirectories)
             Dim rel As String = Relative(folder, f)
             Dim idx As Integer = rel.IndexOf("bepinex" & sep, StringComparison.OrdinalIgnoreCase)
-            If idx >= 0 Then
-                hasBepInEx = True
-                shellPrefix = rel.Substring(0, idx)   ' 形如 "mod" 或 ""（根目录）
-                Exit For
+            If idx < 0 Then Continue For
+            If firstPrefix Is Nothing Then firstPrefix = rel.Substring(0, idx)
+            Dim inner As String = rel.Substring(idx + "bepinex".Length + sep.Length)
+            Dim looksReal As Boolean = inner.StartsWith("plugins" & sep, StringComparison.OrdinalIgnoreCase) OrElse
+                                       inner.StartsWith("patchers" & sep, StringComparison.OrdinalIgnoreCase) OrElse
+                                       inner.StartsWith("core" & sep, StringComparison.OrdinalIgnoreCase) OrElse
+                                       inner.StartsWith("config" & sep, StringComparison.OrdinalIgnoreCase)
+            If looksReal Then
+                Dim pfx As String = rel.Substring(0, idx)
+                If counts.ContainsKey(pfx) Then counts(pfx) = counts(pfx) + 1 Else counts(pfx) = 1
             End If
         Next
+
+        If counts.Count > 0 Then
+            Dim best As String = Nothing
+            Dim bestCount As Integer = -1
+            For Each kv As KeyValuePair(Of String, Integer) In counts
+                If kv.Value > bestCount Then
+                    best = kv.Key
+                    bestCount = kv.Value
+                End If
+            Next
+            shellPrefix = best
+            hasBepInEx = True
+            If counts.Count > 1 Then
+                ModBase.LogInfo("包里有多处 BepInEx 目录，选用「" & If(best.Length = 0, "<根目录>", best) & "」那一处（" & bestCount & " 个文件）")
+            End If
+        ElseIf firstPrefix IsNot Nothing Then
+            shellPrefix = firstPrefix
+            hasBepInEx = True
+        End If
 
         If hasBepInEx Then
             result.Kind = ArchiveInstallKind.GameRootLayout
