@@ -131,11 +131,17 @@ Public Module ModArchive
         Dim result As New ArchiveInstallResult()
 
         ' 1) 自带 BepInEx 结构 → 按游戏根目录铺开
+        '    注意：BepInEx 不一定在包根目录，很多作者会包一层 mod 或 <模组名>。
+        '    这里在任意层级找 BepInEx 段，把它前面的目录当作「外壳前缀」切掉。
+        Dim sep As String = Path.DirectorySeparatorChar.ToString()
         Dim hasBepInEx As Boolean = False
+        Dim shellPrefix As String = ""
         For Each f As String In Directory.GetFiles(folder, "*", SearchOption.AllDirectories)
             Dim rel As String = Relative(folder, f)
-            If rel.StartsWith("bepinex" & Path.DirectorySeparatorChar.ToString(), StringComparison.OrdinalIgnoreCase) Then
+            Dim idx As Integer = rel.IndexOf("bepinex" & sep, StringComparison.OrdinalIgnoreCase)
+            If idx >= 0 Then
                 hasBepInEx = True
+                shellPrefix = rel.Substring(0, idx)   ' 形如 "mod" 或 ""（根目录）
                 Exit For
             End If
         Next
@@ -144,20 +150,26 @@ Public Module ModArchive
             result.Kind = ArchiveInstallKind.GameRootLayout
             For Each f As String In Directory.GetFiles(folder, "*", SearchOption.AllDirectories)
                 Dim rel As String = Relative(folder, f)
-                Dim take As Boolean = rel.StartsWith("bepinex" & Path.DirectorySeparatorChar.ToString(), StringComparison.OrdinalIgnoreCase) OrElse
-                                      rel.StartsWith("casualtiesunknown_data" & Path.DirectorySeparatorChar.ToString() & "lang" & Path.DirectorySeparatorChar.ToString(), StringComparison.OrdinalIgnoreCase)
+                Dim inner As String = rel
+                If shellPrefix.Length > 0 AndAlso rel.StartsWith(shellPrefix, StringComparison.OrdinalIgnoreCase) Then
+                    inner = rel.Substring(shellPrefix.Length)
+                End If
+                Dim take As Boolean = inner.StartsWith("bepinex" & sep, StringComparison.OrdinalIgnoreCase) OrElse
+                                      inner.StartsWith("casualtiesunknown_data" & sep & "lang" & sep, StringComparison.OrdinalIgnoreCase)
                 If Not take Then
                     result.Skipped.Add(rel)
                     Continue For
                 End If
-                Dim target As String = SafeCombine(game.Dir, rel)
+                Dim target As String = SafeCombine(game.Dir, inner)
                 Dim parent As String = Path.GetDirectoryName(target)
                 If Not String.IsNullOrEmpty(parent) Then Directory.CreateDirectory(parent)
                 File.Copy(f, target, True)
                 result.Written += 1
             Next
             result.TargetDir = game.Dir
-            result.Message = "按游戏根目录结构安装（自带 BepInEx）"
+            result.Message = "按游戏根目录结构安装（自带 BepInEx" &
+                             If(shellPrefix.Length > 0, "，已去掉外壳目录 " & shellPrefix.TrimEnd(sep.ToCharArray()), "") & "）"
+            ModBase.LogInfo("安装模组包：" & result.Message & "，" & result.Written & " 个文件")
             Return result
         End If
 
