@@ -154,25 +154,52 @@ Public Module ModSelfUpdate
 
     ''' <summary>
     ''' 生成「等旧进程退出 → 覆盖文件 → 重启」的更新脚本。
-    ''' 返回脚本路径；调用方拿到后启动它并退出自己。
+    ''' 用 PowerShell 脚本而不是 .cmd：路径里有中文时，cmd 会按 ANSI 代码页解析导致失败；
+    ''' PowerShell 文件带 UTF-8 BOM 就能正确处理中文路径。
     ''' </summary>
-    Public Function WriteUpdaterScript(stagingDir As String, appDir As String, exeName As String) As String
-        Dim script As String = Path.Combine(ModBase.DataDir(), "update", "apply-update.cmd")
+    Public Function WriteUpdaterScript(stagingDir As String, appDir As String, exeName As String,
+                                       Optional waitPid As Integer = 0) As String
+        Dim script As String = Path.Combine(ModBase.DataDir(), "update", "apply-update.ps1")
         Directory.CreateDirectory(Path.GetDirectoryName(script))
+        Dim targetExe As String = Path.Combine(appDir, exeName)
         Dim sb As New Text.StringBuilder()
-        sb.AppendLine("@echo off")
-        sb.AppendLine("chcp 65001 >nul")
-        sb.AppendLine("setlocal")
-        sb.AppendLine("rem 等旧程序完全退出")
-        sb.AppendLine("timeout /t 2 /nobreak >nul")
-        sb.AppendLine(":waitloop")
-        sb.AppendLine("tasklist /fi ""IMAGENAME eq " & exeName & """ 2>nul | find /i """ & exeName & """ >nul")
-        sb.AppendLine("if not errorlevel 1 (timeout /t 1 /nobreak >nul & goto waitloop)")
-        sb.AppendLine("rem 覆盖并重启")
-        sb.AppendLine("robocopy """ & stagingDir & """ """ & appDir & """ /E /IS /IT /NFL /NDL /NJH /NJS >nul")
-        sb.AppendLine("start """" """ & Path.Combine(appDir, exeName) & """")
-        sb.AppendLine("del ""%~f0""")
-        File.WriteAllText(script, sb.ToString(), New Text.UTF8Encoding(False))
+        sb.AppendLine("$ErrorActionPreference = 'Continue'")
+        sb.AppendLine("$staging = " & PsQuote(stagingDir))
+        sb.AppendLine("$appDir  = " & PsQuote(appDir))
+        sb.AppendLine("$exe     = " & PsQuote(targetExe))
+        sb.AppendLine("$log     = " & PsQuote(Path.Combine(ModBase.DataDir(), "update", "apply-update.log")))
+        sb.AppendLine("function Log($m) { ""$(Get-Date -Format 'HH:mm:ss') $m"" | Out-File -FilePath $log -Append -Encoding UTF8 }")
+        sb.AppendLine("Log '更新脚本启动'")
+        If waitPid > 0 Then
+            sb.AppendLine("$deadline = (Get-Date).AddSeconds(120)")
+            sb.AppendLine("while ((Get-Process -Id " & waitPid & " -ErrorAction SilentlyContinue) -and ((Get-Date) -lt $deadline)) { Start-Sleep -Milliseconds 300 }")
+            sb.AppendLine("Log '旧进程已退出'")
+        Else
+            sb.AppendLine("Start-Sleep -Seconds 2")
+        End If
+        sb.AppendLine("Start-Sleep -Milliseconds 800")
+        sb.AppendLine("$src = Join-Path $staging '" & exeName & "'")
+        sb.AppendLine("$expected = (Get-FileHash $src -Algorithm SHA256).Hash")
+        sb.AppendLine("for ($i = 1; $i -le 10; $i++) {")
+        sb.AppendLine("  robocopy $staging $appDir /E /IS /IT /R:3 /W:1 /NFL /NDL /NJH /NJS | Out-Null")
+        sb.AppendLine("  $actual = if (Test-Path $exe) { (Get-FileHash $exe -Algorithm SHA256).Hash } else { '' }")
+        sb.AppendLine("  if ($actual -eq $expected) { Log ""覆盖成功（第 $i 次）""; break }")
+        sb.AppendLine("  Log ""第 $i 次覆盖未生效，重试…""")
+        sb.AppendLine("  Start-Sleep -Milliseconds 700")
+        sb.AppendLine("}")
+        sb.AppendLine("Get-ChildItem $appDir -Recurse -File | Unblock-File -ErrorAction SilentlyContinue")
+        sb.AppendLine("Log '启动新版本'")
+        sb.AppendLine("Start-Process -FilePath $exe -WorkingDirectory $appDir")
+        sb.AppendLine("Start-Sleep -Seconds 3")
+        sb.AppendLine("Remove-Item $staging -Recurse -Force -ErrorAction SilentlyContinue")
+        sb.AppendLine("Remove-Item $MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue")
+        File.WriteAllText(script, sb.ToString(), New Text.UTF8Encoding(True))
         Return script
     End Function
+
+    ''' <summary>PowerShell 单引号字符串转义。</summary>
+    Private Function PsQuote(value As String) As String
+        Return "'" & If(value, "").Replace("'", "''") & "'"
+    End Function
+
 End Module
