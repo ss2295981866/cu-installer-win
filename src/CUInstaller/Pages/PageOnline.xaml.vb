@@ -793,9 +793,9 @@ Public Class PageOnline
                          Ui(Sub() SetStatus("下载完成，正在安装…"))
                          Dim result As ArchiveInstallResult
                          If isDll Then
-                             result = ModArchive.InstallSingleFile(game, target, item.Name, dl.FileName)
+                             result = ModArchive.InstallSingleFile(game, target, item.Name, dl.FileName, item.Id)
                          Else
-                             result = ModArchive.InstallArchive(game, target, item.Name)
+                             result = ModArchive.InstallArchive(game, target, item.Name, item.Id)
                          End If
                          Ui(Sub()
                                 ' 记账：之后「模组 → 检查更新」靠这个判断版本
