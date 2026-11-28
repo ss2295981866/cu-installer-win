@@ -110,6 +110,9 @@
     <Compile Include="..\CUInstaller\Modules\ModUpdater.vb">
       <Link>Modules\ModUpdater.vb</Link>
     </Compile>
+    <Compile Include="..\CUInstaller\Modules\ModSelfUpdate.vb">
+      <Link>Modules\ModSelfUpdate.vb</Link>
+    </Compile>
   </ItemGroup>
   <ItemGroup>
     <Content Include="fixtures\*.json">
