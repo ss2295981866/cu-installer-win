@@ -205,21 +205,60 @@ Public Module ModArchive
             Return result
         End If
 
-        ' 2) 只有 dll → 收进 plugins\<模组名>\
-        Dim dlls As New List(Of String)()
+        ' 2) 没有 BepInEx 结构 → 整包收进 plugins\<模组名>\
+        '    注意：不能在只拿 dll。很多模组把资源放在 dll 旁边的同名文件夹里
+        '    （如 NewFirearms.dll 需要同级的 NewFirearms/ 资源目录），
+        '    只拷 dll 会让模组启动时报 “NewFirearms/ is missing”。
+        Dim payload As New List(Of String)()
+        Dim dllCount As Integer = 0
         For Each f As String In Directory.GetFiles(folder, "*", SearchOption.AllDirectories)
-            If ModPlugins.IsPluginFile(Path.GetFileName(f)) Then dlls.Add(f)
+            Dim rel As String = Relative(folder, f)
+            If IsJunkEntry(rel) Then
+                result.Skipped.Add(rel)
+                Continue For
+            End If
+            payload.Add(f)
+            If ModPlugins.IsPluginFile(Path.GetFileName(f)) Then dllCount += 1
         Next
-        If dlls.Count = 0 Then
+        If dllCount = 0 Then
             Throw New IOException("这个包里没找到 .dll，可能不是模组包。")
         End If
         result.Kind = ArchiveInstallKind.PluginFiles
 
-        Dim stripPrefix As String = CommonTopFolder(folder, dlls)
+        ' dll 直接躺在包根目录（没有外壳目录）时，按作者意图整包铺进 plugins：
+        ' 这类模组常按 “plugins\<名字>\” 找资源（如 New Firearms 的 NewFirearms/），
+        ' 塞进 plugins\<id>\ 反而会报 “unpacked too deep”。
+        Dim atRoot As Boolean = True
+        Dim hasSubFolder As Boolean = False
+        For Each f As String In payload
+            Dim d As String = Relative(folder, f)
+            If d.IndexOf(Path.DirectorySeparatorChar) >= 0 Then hasSubFolder = True
+            If ModPlugins.IsPluginFile(Path.GetFileName(f)) AndAlso d.IndexOf(Path.DirectorySeparatorChar) >= 0 Then atRoot = False
+        Next
+        ' 只有「dll 都在根 + 根下还有子目录（资源文件夹）」才铺平；
+        ' 单个 dll 仍然收进 plugins<id> 方便整体禁用。
+        atRoot = atRoot AndAlso hasSubFolder
+        If atRoot Then
+            result.Kind = ArchiveInstallKind.PluginFiles
+            For Each f As String In payload
+                Dim rel As String = Relative(folder, f)
+                Dim target As String = SafeCombine(game.PluginsDir, rel)
+                Dim parent As String = Path.GetDirectoryName(target)
+                If Not String.IsNullOrEmpty(parent) Then Directory.CreateDirectory(parent)
+                File.Copy(f, target, True)
+                result.Written += 1
+            Next
+            result.TargetDir = game.PluginsDir
+            result.Message = "直接铺到 plugins（模组按此布局找资源）"
+            ModBase.LogInfo("安装模组包：" & result.Message & "，" & result.Written & " 个文件（其中 " & dllCount & " 个 dll）")
+            Return result
+        End If
+
+        Dim stripPrefix As String = CommonTopFolder(folder, payload)
         Dim target2 As String = UniqueFolder(Path.Combine(game.PluginsDir, DiskFolderName(displayName, folderId)))
         Directory.CreateDirectory(target2)
 
-        For Each f As String In dlls
+        For Each f As String In payload
             Dim rel As String = Relative(folder, f)
             If stripPrefix.Length > 0 AndAlso rel.StartsWith(stripPrefix, StringComparison.OrdinalIgnoreCase) Then
                 rel = rel.Substring(stripPrefix.Length)
@@ -233,8 +272,8 @@ Public Module ModArchive
             result.Written += 1
         Next
         result.TargetDir = target2
-        result.Message = "装进 plugins 子文件夹（可整体禁用）"
-        ModBase.LogInfo("安装模组包：" & result.Message & "，" & result.Written & " 个 dll")
+        result.Message = "装进 plugins 子文件夹（含模组数据文件）"
+        ModBase.LogInfo("安装模组包：" & result.Message & "，" & result.Written & " 个文件（其中 " & dllCount & " 个 dll）")
         Return result
     End Function
 
@@ -295,6 +334,16 @@ Public Module ModArchive
 
     Private Function Relative(root As String, full As String) As String
         Return full.Substring(root.TrimEnd(Path.DirectorySeparatorChar).Length).TrimStart(Path.DirectorySeparatorChar)
+    End Function
+
+    ''' <summary>打包时误带进来的系统垃圾文件，安装时跳过。</summary>
+    Private Function IsJunkEntry(rel As String) As Boolean
+        Dim name As String = Path.GetFileName(rel)
+        If name.Length = 0 Then Return False
+        If name = ".DS_Store" OrElse name.Equals("Thumbs.db", StringComparison.OrdinalIgnoreCase) OrElse
+           name.Equals("desktop.ini", StringComparison.OrdinalIgnoreCase) Then Return True
+        Dim lower As String = rel.Replace("/"c, Path.DirectorySeparatorChar).ToLowerInvariant()
+        Return lower.StartsWith("__macosx" & Path.DirectorySeparatorChar.ToString()) OrElse lower.Contains(Path.DirectorySeparatorChar.ToString() & "__macosx" & Path.DirectorySeparatorChar.ToString())
     End Function
 
     ''' <summary>所有 dll 是否共用一个顶层目录，是则返回该目录前缀（带分隔符）。</summary>
