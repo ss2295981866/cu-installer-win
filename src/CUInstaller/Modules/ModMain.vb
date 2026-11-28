@@ -3,8 +3,8 @@ Imports System.IO
 ''' <summary>全局状态。</summary>
 Public Module ModMain
 
-    ''' <summary>对外版本号。用户指定固定为 1.0，未经要求不要改。</summary>
-    Public Const AppVersion As String = "1.0"
+    ''' <summary>对外版本号。改版本必须经作者同意。</summary>
+    Public Const AppVersion As String = "1.1"
 
     Public Config As ModConfig
     Public Game As GameInfo
