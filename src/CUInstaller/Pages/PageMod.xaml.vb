@@ -73,49 +73,11 @@ Public Class PageMod
     End Sub
 
     Private Sub InstallDropped(paths As String())
-        If ModMain.Game Is Nothing OrElse Not ModMain.Game.IsValid Then
-            MyMsg.Info(FormMain.Current, "先选游戏目录", "回到「主页」选择包含 CasualtiesUnknown.exe 的文件夹，再拖文件进来。")
-            Return
-        End If
-
-        Mouse.OverrideCursor = Cursors.Wait
-        Dim outcome As DropOutcome
-        Try
-            outcome = ModDrop.Route(ModMain.Game, paths)
-        Finally
-            Mouse.OverrideCursor = Nothing
-        End Try
-
-        ' json 可能是语言包 → 问一下再导
-        If outcome.LangJsonFiles.Count > 0 Then
-            Dim names As New List(Of String)()
-            For Each f As String In outcome.LangJsonFiles
-                names.Add(Path.GetFileName(f))
-            Next
-            If MyMsg.Confirm(FormMain.Current, "这些像是语言包",
-                             "发现 " & outcome.LangJsonFiles.Count & " 个 json：" & vbCrLf &
-                             String.Join("、", names.ToArray()) & vbCrLf & vbCrLf &
-                             "要导入到 CasualtiesUnknown_DataLang 吗？", "导入语言包", "先不管") Then
-                Dim errors As New List(Of String)()
-                Dim ok As Integer = ModLang.Import(ModMain.Game, outcome.LangJsonFiles, errors)
-                outcome.Installed += ok
-                For Each err As String In errors
-                    outcome.Errors.Add(err)
-                Next
-                If ok > 0 Then MyHint.Show("已导入 " & ok & " 个语言包", "ok")
-            End If
-        End If
-
+        ModDropUi.Install(FormMain.Current, ModMain.Game, paths)
         BuildRows()
-        If outcome.HasError OrElse outcome.Skipped.Count > 0 Then
-            MyMsg.Info(FormMain.Current, "拖入结果", outcome.Summary)
-        ElseIf outcome.Installed > 0 Then
-            MyHint.Show(outcome.Summary.Replace(vbCrLf, " "), "ok")
-        Else
-            MyHint.Show("没有可安装的内容")
-        End If
+        Dim fm As FormMain = FormMain.Current
+        If fm IsNot Nothing Then fm.RefreshAll()
     End Sub
-
     Private Sub UpdateSearchHint()
         If LabSearchHint Is Nothing Then Return
         LabSearchHint.Visibility = If(String.IsNullOrEmpty(TxtSearch.Text), Visibility.Visible, Visibility.Collapsed)
@@ -158,6 +120,13 @@ Public Class PageMod
         LabSummary.Text = "共 " & mods.Count & " 个模组，启用 " & enabled & " 个，禁用 " & (mods.Count - enabled) & " 个。" &
                           If(mods.Count > 0, "　禁用只是改名，不会删文件。", "")
 
+        Try
+            Dim dupes As List(Of String) = ModPlugins.FindDuplicateDlls(ModMain.Game)
+            If dupes.Count > 0 Then
+                LabSummary.Text &= "　·　发现重复库：" & String.Join("、", dupes.ToArray()) & "（可能互相冲突）"
+            End If
+        Catch ex As Exception
+        End Try
         If LabDropHint IsNot Nothing Then
             If ModBase.IsElevated() Then
                 LabDropHint.Text = "管理员运行中：从资源管理器拖文件可能被系统拦截，请用「导入模组」"
