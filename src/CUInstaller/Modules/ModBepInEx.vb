@@ -212,4 +212,12 @@ Public Module ModBepInEx
         End Select
     End Function
 
+
+    ''' <summary>当前已装的 BepInEx 是否满足模组要求的最低版本（空要求视为满足）。</summary>
+    Public Function MeetsMin(game As GameInfo, minVersion As String) As Boolean
+        If String.IsNullOrWhiteSpace(minVersion) Then Return True
+        If game Is Nothing OrElse Not game.IsValid Then Return False
+        If Not IsInstalled(game) Then Return False
+        Return CompareVersion(InstalledVersion(game), minVersion) >= 0
+    End Function
 End Module
