@@ -1,4 +1,4 @@
-Imports System.IO
+﻿Imports System.IO
 Imports System.Text
 
 ''' <summary>
@@ -17,6 +17,13 @@ Public Class ModConfig
     Public Property IndexUrl As String = ""
     ''' <summary>投稿页地址（自建站），留空则不显示投稿按钮。</summary>
     Public Property IndexSubmitUrl As String = ""
+    ' 翻译：provider 取 off / openai / baidu
+    Public Property TransProvider As String = "free"
+    Public Property TransBase As String = "https://api.deepseek.com/v1/chat/completions"
+    Public Property TransKey As String = ""
+    Public Property TransModel As String = "deepseek-chat"
+    Public Property BaiduAppId As String = ""
+    Public Property BaiduSecret As String = ""
 
     Public Shared Function ConfigPath() As String
         Return IO.Path.Combine(ModBase.DataDir(), "config.ini")
@@ -76,6 +83,18 @@ Public Class ModConfig
                             c.IndexUrl = v
                         Case "indexsubmiturl"
                             c.IndexSubmitUrl = v
+                        Case "transprovider"
+                            c.TransProvider = v
+                        Case "transbase"
+                            c.TransBase = v
+                        Case "transkey"
+                            c.TransKey = v
+                        Case "transmodel"
+                            c.TransModel = v
+                        Case "baiduappid"
+                            c.BaiduAppId = v
+                        Case "baidusecret"
+                            c.BaiduSecret = v
                         Case "firstrun"
                             c.FirstRun = (v = "1" OrElse v.Equals("true", StringComparison.OrdinalIgnoreCase))
                     End Select
@@ -104,6 +123,15 @@ Public Class ModConfig
             sb.AppendLine("# 社区索引（自建站）地址，留空则「社区索引」源不可用")
             sb.AppendLine("indexurl=" & Escape(IndexUrl))
             sb.AppendLine("indexsubmiturl=" & Escape(IndexSubmitUrl))
+            sb.AppendLine("# 翻译：off 关闭 / openai 任意 OpenAI 兼容接口 / baidu 百度翻译")
+            sb.AppendLine("transprovider=" & Escape(TransProvider))
+            sb.AppendLine("# openai 兼容：接口地址、Key、模型名")
+            sb.AppendLine("transbase=" & Escape(TransBase))
+            sb.AppendLine("transkey=" & Escape(TransKey))
+            sb.AppendLine("transmodel=" & Escape(TransModel))
+            sb.AppendLine("# 百度翻译")
+            sb.AppendLine("baiduappid=" & Escape(BaiduAppId))
+            sb.AppendLine("baidusecret=" & Escape(BaiduSecret))
             File.WriteAllText(ConfigPath(), sb.ToString(), New UTF8Encoding(False))
             WriteGameDirFile(GameDir)
         Catch ex As Exception
