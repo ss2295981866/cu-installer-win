@@ -199,6 +199,33 @@ Public Class PageHome
         BtnInstall.Content = "正在安装…"
         Mouse.OverrideCursor = Cursors.Wait
         Try
+            If Not ModBepInEx.HasPackage() Then
+                If Not MyMsg.Confirm(FormMain.Current, "缺少 BepInEx 压缩包",
+                                     "程序目录里没找到 bepinex.zip。" & vbCrLf & vbCrLf &
+                                     "可以从 GitHub 下载官方 BepInEx 5.4.23.6（x64）。" & vbCrLf &
+                                     "下载完成后会自动继续安装。现在下载吗？") Then
+                    BtnInstall.Content = oldText
+                    BtnInstall.IsEnabled = True
+                    BarInstall.Visibility = Visibility.Collapsed
+                    Mouse.OverrideCursor = Nothing
+                    Return
+                End If
+                BtnInstall.Content = "正在从 GitHub 下载 BepInEx…"
+                ModBepInEx.DownloadPackage(
+                    Sub(done As Long, total As Long, name As String)
+                        Dispatcher.BeginInvoke(Sub()
+                                                   If total > 0 Then
+                                                       BarInstall.IsIndeterminate = False
+                                                       BarInstall.Maximum = total
+                                                       BarInstall.Value = done
+                                                   End If
+                                               End Sub)
+                    End Sub)
+                BarInstall.Value = 0
+                BarInstall.IsIndeterminate = True
+                MyHint.Show("BepInEx 已下载，正在安装…", "ok")
+            End If
+
             Dim n As Integer = ModBepInEx.Install(g, Nothing)
             If ModBepInEx.VerifyInstall(g) Then
                 MyHint.Show("BepInEx " & ModBepInEx.BundledVersion & " 安装完成（" & n & " 个文件）", "ok")
