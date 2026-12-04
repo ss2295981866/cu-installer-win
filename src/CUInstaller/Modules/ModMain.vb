@@ -4,7 +4,7 @@ Imports System.IO
 Public Module ModMain
 
     ''' <summary>对外版本号。改版本必须经作者同意。</summary>
-    Public Const AppVersion As String = "1.2"
+    Public Const AppVersion As String = "1.3"
 
     Public Config As ModConfig
     Public Game As GameInfo
