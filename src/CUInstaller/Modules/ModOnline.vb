@@ -29,6 +29,8 @@ Public Class OnlineMod
     Public Property CompatTags As New List(Of String)()
     '' <summary>索引里写的 bepinex_min，空表示没要求。</summary>
     Public Property BepInExMin As String = ""
+    '' <summary>被哪个新 id 取代（索引 replaced_by），空表示没有。</summary>
+    Public Property ReplacedBy As String = ""
     Public Property ReleaseDate As String = ""
 
     Public ReadOnly Property UpdatedText As String
@@ -189,6 +191,7 @@ Public Module ModOnline
         o.UpdatedStamp = ModGitHub.IsoToUnix(m.UpdatedText)
         o.CompatTags = m.CompatTags
         o.BepInExMin = m.BepInExMin
+        o.ReplacedBy = m.ReplacedBy
         o.ReleaseDate = m.ReleaseDate
         Return o
     End Function
