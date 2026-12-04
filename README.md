@@ -1,6 +1,6 @@
 # CU Installer（未知伤亡管理器）· Windows 版
 
-> **下载**：[Releases · 最新版](https://github.com/ss2295981866/cu-installer-win/releases/latest)（当前 v1.2）
+> **下载**：[Releases · 最新版](https://github.com/ss2295981866/cu-installer-win/releases/latest)（当前 v1.3）
 > **模组索引**：[rblh.cn/cu/mods.json](https://rblh.cn/cu/mods.json)　·　**运行 Wiki**：[wiki.rblh.cn](https://wiki.rblh.cn/)
 
 《Casualties Unknown》的 Windows 安装与模组管理工具：选目录 → 一键装 BepInEx → 在线找模组 → 开玩。
@@ -53,6 +53,7 @@
 
 | 文档 | 用途 |
 |---|---|
+| [RELEASE-NOTES-1.3.md](RELEASE-NOTES-1.3.md) | 1.3 发布说明（Nexus 免 Key、翻译、安装布局） |
 | [RELEASE-NOTES-1.2.md](RELEASE-NOTES-1.2.md) | 对外发布说明（功能 / 系统要求 / 已知问题 / 卸载） |
 | [docs/发布检查清单.md](docs/发布检查清单.md) | 公开发布前的逐项核对 |
 | [docs/隐私与联网说明.md](docs/隐私与联网说明.md) | 写了哪些目录、连哪些域名 |
@@ -95,7 +96,7 @@
 | 运行日志 | 解析 `LogOutput.log`、中文翻译、合并连续重复、只看错误/折叠缺翻译、原文↔翻译、导出 |
 | 设置 | 浅色/深色/跟随系统、目录一览、NOTICE 与第三方许可证、清空设置 |
 
-## 在线模组（v1.2：四个来源）
+## 在线模组（v1.3：四个来源，Nexus 免 Key、支持模组翻译）
 
 | 来源 | 需要账号 | 说明 |
 |---|---|---|
