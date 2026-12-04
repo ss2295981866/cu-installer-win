@@ -69,6 +69,42 @@
 
 
 
+            <c:MyCard Margin="0,0,0,10">
+                <StackPanel>
+                    <TextBlock Text="翻译" Style="{StaticResource TxtH2}" />
+                    <TextBlock Style="{StaticResource TxtSub}" Margin="0,6,0,0"
+                               Text="给模组名称和简介加「译」按钮。默认用免费接口（MyMemory，不用 Key，每天约 5000 词）。" />
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <TextBlock Text="服务商" VerticalAlignment="Center" />
+                        <ComboBox x:Name="CmbTrans" Width="230" Margin="10,0,0,0"
+                                  VerticalContentAlignment="Center" SelectionChanged="CmbTrans_Changed" />
+                    </StackPanel>
+                    <StackPanel x:Name="PanOpenAi" Orientation="Horizontal" Margin="0,8,0,0">
+                        <TextBlock Text="接口地址" VerticalAlignment="Center" />
+                        <TextBox x:Name="TxtTransBase" Width="330" Margin="10,0,0,0" />
+                    </StackPanel>
+                    <StackPanel x:Name="PanOpenAi2" Orientation="Horizontal" Margin="0,8,0,0">
+                        <TextBlock Text="API Key" VerticalAlignment="Center" />
+                        <PasswordBox x:Name="TxtTransKey" Width="330" Margin="10,0,0,0" />
+                    </StackPanel>
+                    <StackPanel x:Name="PanOpenAi3" Orientation="Horizontal" Margin="0,8,0,0">
+                        <TextBlock Text="模型" VerticalAlignment="Center" />
+                        <TextBox x:Name="TxtTransModel" Width="200" Margin="10,0,0,0" />
+                    </StackPanel>
+                    <StackPanel x:Name="PanBaidu" Orientation="Horizontal" Margin="0,8,0,0">
+                        <TextBlock Text="AppID" VerticalAlignment="Center" />
+                        <TextBox x:Name="TxtBaiduId" Width="200" Margin="10,0,0,0" />
+                        <TextBlock Text="密钥" VerticalAlignment="Center" Margin="14,0,0,0" />
+                        <PasswordBox x:Name="TxtBaiduSecret" Width="200" Margin="10,0,0,0" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <Button Content="保存" Style="{StaticResource BtnSmall}" Click="SaveTrans" />
+                        <Button Content="测试翻译" Style="{StaticResource BtnGhost}" Margin="8,0,0,0" Click="TestTrans" />
+                        <TextBlock x:Name="LabTransState" VerticalAlignment="Center" Margin="12,0,0,0"
+                                   Style="{StaticResource TxtSub}" />
+                    </StackPanel>
+                </StackPanel>
+            </c:MyCard>
             <c:MyCard>
                 <StackPanel>
                     <TextBlock Text="重置" Style="{StaticResource TxtH2}" />
