@@ -1,4 +1,4 @@
-Imports System.IO
+﻿Imports System.IO
 Imports System.IO.Compression
 Imports System.Text
 Imports System.Text.RegularExpressions
@@ -219,5 +219,33 @@ Public Module ModBepInEx
         If game Is Nothing OrElse Not game.IsValid Then Return False
         If Not IsInstalled(game) Then Return False
         Return CompareVersion(InstalledVersion(game), minVersion) >= 0
+    End Function
+
+    ''' <summary>官方 BepInEx 压缩包下载地址（x64）。</summary>
+    Public Const DownloadUrl As String = "https://github.com/BepInEx/BepInEx/releases/download/v5.4.23.6/BepInEx_win_x64_5.4.23.6.zip"
+
+    ''' <summary>本地没有 bepinex.zip 时，从 GitHub 下载到 Resources 目录。</summary>
+    Public Function DownloadPackage(progress As Action(Of Long, Long, String)) As String
+        Dim dir As String = Path.Combine(ModBase.AppDir(), "Resources")
+        If Not IO.Directory.Exists(dir) Then IO.Directory.CreateDirectory(dir)
+        Dim target As String = Path.Combine(dir, "bepinex.zip")
+        Dim tmp As String = target & ".part"
+        Using wc As New Net.WebClient()
+            wc.Headers("User-Agent") = "CUInstaller/1.3"
+            If progress IsNot Nothing Then
+                AddHandler wc.DownloadProgressChanged,
+                    Sub(s As Object, e As Net.DownloadProgressChangedEventArgs)
+                        Try
+                            progress(e.BytesReceived, e.TotalBytesToReceive, "BepInEx")
+                        Catch ex As Exception
+                        End Try
+                    End Sub
+            End If
+            wc.DownloadFile(New Uri(DownloadUrl), tmp)
+        End Using
+        If IO.File.Exists(target) Then IO.File.Delete(target)
+        IO.File.Move(tmp, target)
+        ModBase.LogInfo("已从 GitHub 下载 BepInEx：" & target)
+        Return target
     End Function
 End Module
