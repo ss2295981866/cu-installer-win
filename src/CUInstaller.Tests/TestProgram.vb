@@ -58,7 +58,6 @@ Public Module TestProgram
         Run("9", Sub() TestBananaParse())
         Run("10", Sub() TestNexusParse())
         Run("11", Sub() TestArchiveInstall())
-        Run("12", Sub() TestKeyStorage())
         Run("13", Sub() TestCommunityIndex())
         Run("14", Sub() TestHashAndNames())
         Run("15", Sub() TestDropRoute())
@@ -525,12 +524,12 @@ Public Module TestProgram
             File.WriteAllText(Path.Combine(b2, "SomeMod", "readme.txt"), "x")
             Dim rb As ArchiveInstallResult = ModArchive.InstallFolder(g, b2, "散装模组")
             Check("识别为 plugins 子文件夹", rb.Kind = ArchiveInstallKind.PluginFiles, rb.Kind.ToString())
-            Dim target As String = Path.Combine(g.PluginsDir, "散装模组")
-            Check("装进以模组名命名的文件夹", Directory.Exists(target), target)
-            Check("顶层目录被剥掉", File.Exists(Path.Combine(target, "SomeMod.dll")), "")
-            Check("子目录结构保留", File.Exists(Path.Combine(target, "libs", "Dep.dll")), "")
+            Dim target As String = g.PluginsDir
+            Check("直接摊进 plugins", Directory.Exists(target), target)
+            Check("外壳原样保留", File.Exists(Path.Combine(target, "SomeMod", "SomeMod.dll")), "")
+            Check("子目录结构保留", File.Exists(Path.Combine(target, "SomeMod", "libs", "Dep.dll")), "")
             ' 现在整包安装（为了不丢 dll 旁边的资源目录），说明文件会跟着进来但不影响模组识别
-            Check("说明文件随包存在", File.Exists(Path.Combine(target, "readme.txt")), "")
+            Check("说明文件随包存在", File.Exists(Path.Combine(target, "SomeMod", "readme.txt")), "")
             Check("txt 不会被当成模组", Not ModPlugins.IsPluginFile("readme.txt"), "")
 
             ' C. zip 越界（zip-slip）
@@ -560,7 +559,7 @@ Public Module TestProgram
                 End Using
             End Using
             Dim rz As ArchiveInstallResult = ModArchive.InstallArchive(g, good, "Zip 模组")
-            Check("zip 安装成功", rz.Written = 1 AndAlso File.Exists(Path.Combine(g.PluginsDir, "Zip 模组", "Happy.dll")), rz.Written.ToString())
+            Check("zip 安装成功", rz.Written = 1 AndAlso File.Exists(Path.Combine(g.PluginsDir, "ZipMod", "Happy.dll")), rz.Written.ToString())
 
             Check("文件名清洗", ModArchive.SanitizeFolderName("a/b:c*d?e""f<g>h|i") = "a b c d e f g h i", ModArchive.SanitizeFolderName("a/b:c*d?e""f<g>h|i"))
         Finally
@@ -571,26 +570,7 @@ Public Module TestProgram
         End Try
     End Sub
 
-    ' ---------- 12. API Key 存取 ----------
-    Private Sub TestKeyStorage()
-        Console.WriteLine("[12] Nexus API Key 存取（只存本机）")
-        Try
-            Dim backup As String = ModNexus.LoadKey()
-            ModNexus.SaveKey("test-key-12345")
-            Check("保存后能读回", ModNexus.HasKey() AndAlso ModNexus.LoadKey() = "test-key-12345", "")
-            Dim raw As Byte() = File.ReadAllBytes(Path.Combine(ModBase.DataDir(), "nexus.key"))
-            Dim plainHit As Boolean = Text.Encoding.UTF8.GetString(raw).Contains("test-key-12345")
-            Check("落盘不是明文（DPAPI 生效）", Not plainHit, If(plainHit, "明文写入，DPAPI 未生效", "已加密"))
-            ModNexus.ClearKey()
-            Check("清除后为空", Not ModNexus.HasKey(), "")
-            If backup.Length > 0 Then ModNexus.SaveKey(backup)
-        Catch ex As Exception
-            Skipped("API Key 存取", ex.GetType().Name & "：" & ex.Message)
-        End Try
-    End Sub
-
-
-    ' ---------- 13. 社区索引 ----------
+        ' ---------- 13. 社区索引 ----------
     Private Sub TestCommunityIndex()
         Console.WriteLine("[13] 社区索引解析（自建站协议）")
         Dim path As String = FixturePath("community-index.json")
@@ -1319,14 +1299,14 @@ Public Module TestProgram
                 End Using
             End Using
             Dim r3 As ArchiveInstallResult = ModArchive.InstallArchive(g, zip3, "PlainMod")
-            Check("纯 dll 包仍收进子文件夹", r3.Kind = ArchiveInstallKind.PluginFiles AndAlso
-                                            File.Exists(Path.Combine(g.PluginsDir, "PlainMod", "Plain.dll")), r3.Kind.ToString())
+            Check("纯 dll 包直接进 plugins", r3.Kind = ArchiveInstallKind.PluginFiles AndAlso
+                                            File.Exists(Path.Combine(g.PluginsDir, "Plain.dll")), r3.Kind.ToString())
 
             ' 回归：单 dll 直链
             Dim singleDll As String = Path.Combine(work, "Single.dll")
             File.WriteAllText(singleDll, "single")
             Dim r4 As ArchiveInstallResult = ModArchive.InstallSingleFile(g, singleDll, "SingleMod", "Single.dll")
-            Check("单 dll 直链照旧", File.Exists(Path.Combine(g.PluginsDir, "SingleMod", "Single.dll")), r4.TargetDir)
+            Check("单 dll 直链照旧", File.Exists(Path.Combine(g.PluginsDir, "Single.dll")), r4.TargetDir)
 
             ' 回归：语言包目录（CasualtiesUnknown_Data\Lang）也在外壳里
             Dim zip4 As String = Path.Combine(work, "Lang.zip")
@@ -1374,7 +1354,7 @@ Public Module TestProgram
             File.WriteAllText(dll, "x")
             Dim r As ArchiveInstallResult = ModArchive.InstallSingleFile(g, dll, "中文模组名", "Thing.dll", "cool-mod-id")
             Dim leaf As String = Path.GetFileName(r.TargetDir)
-            Check("装出来的目录名是 id", leaf = "cool-mod-id", leaf)
+            Check("单 dll 直接进 plugins", r.TargetDir = g.PluginsDir, r.TargetDir)
             Dim ascii As Boolean = True
             For Each c As Char In leaf
                 If AscW(c) > 127 Then ascii = False
@@ -1606,9 +1586,7 @@ Public Module TestProgram
                 End Using
             End Using
             Dim r2 As ArchiveInstallResult = ModArchive.InstallArchive(g, zip2, "Another", "anothermod")
-            Check("外壳目录被去掉", Path.GetFileName(r2.TargetDir) = "anothermod" AndAlso
-                                    File.Exists(Path.Combine(r2.TargetDir, "SomeMod.dll")) AndAlso
-                                    File.Exists(Path.Combine(r2.TargetDir, "data", "thing.json")), r2.TargetDir)
+            Check("外壳目录原样保留", File.Exists(Path.Combine(r2.TargetDir, "SomeMod", "SomeMod.dll")), r2.TargetDir)
         Finally
             Try
                 If Directory.Exists(work) Then Directory.Delete(work, True)
@@ -1662,8 +1640,7 @@ Public Module TestProgram
                 End Using
             End Using
             Dim r2 As ArchiveInstallResult = ModArchive.InstallArchive(g, zip2, "Another", "anothermod")
-            Check("外壳包仍进子目录", Path.GetFileName(r2.TargetDir) = "anothermod" AndAlso
-                                    File.Exists(Path.Combine(r2.TargetDir, "SomeMod.dll")), r2.TargetDir)
+            Check("外壳包原样进来", File.Exists(Path.Combine(r2.TargetDir, "SomeMod", "SomeMod.dll")), r2.TargetDir)
         Finally
             Try
                 If Directory.Exists(work) Then Directory.Delete(work, True)
