@@ -1,15 +1,11 @@
-﻿# 打 Windows 发行包：只放程序本体与它运行需要的资源
-# 用法： powershell -File tools\package.ps1
-# 说明：先在 dist\.stage 组装再压 zip；dist\CUInstaller-1.0 只是解压副本，
-#       被运行中的程序占用时会跳过刷新而不报错。
-param([string]$Configuration = 'Release', [string]$Version = '1.2')
+﻿param([string]$Configuration = 'Release', [string]$Version = '1.3')
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $bin = Join-Path $root "src\CUInstaller\bin\$Configuration"
 $stage = Join-Path $root 'dist\.stage'
-$unpacked = Join-Path $root ('dist\CUInstaller-' + $Version)
-$zip = Join-Path $root ('dist\CUInstaller-' + $Version + '-win64.zip')
+$unpacked = Join-Path $root ("dist\CUInstaller-" + $Version)
+$zip = Join-Path $root ("dist\CUInstaller-" + $Version + "-win64.zip")
 
 if (-not (Test-Path (Join-Path $bin 'CUInstaller.exe'))) {
     throw "没找到编译产物，先构建：msbuild src\CUInstaller\CUInstaller.vbproj /t:Rebuild /p:Configuration=$Configuration"
@@ -21,16 +17,16 @@ if (Get-Process -Name CUInstaller -ErrorAction SilentlyContinue) {
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue }
 New-Item -ItemType Directory -Force -Path (Join-Path $stage 'Resources') | Out-Null
 
-# —— 发行包内容：程序 + Resources ——
-# 不打包任何开发文档、README、使用说明、CHECKSUMS；哈希写在 Release 说明里。
-# Resources 里的许可文本必须随包（LGPL-2.1 / MIT 的随二进制分发要求），别删。
 Copy-Item (Join-Path $bin 'CUInstaller.exe') $stage
+# WebView2 依赖（内嵌浏览器）
+foreach ($d in @('Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.Wpf.dll', 'WebView2Loader.dll')) {
+    $srcDll = Join-Path $bin $d
+    if (Test-Path $srcDll) { Copy-Item $srcDll $stage } else { Write-Warning ('缺 ' + $d) }
+}
 foreach ($f in @('bepinex.zip', 'NOTICE.txt', 'LICENCE-BepInEx.txt', 'LICENCE-PCL.txt')) {
     Copy-Item (Join-Path $bin ('Resources\' + $f)) (Join-Path $stage 'Resources')
 }
 
-# 用 ZipArchive 手工打包：条目一律用正斜杠、文件名按 UTF-8 标记，
-# 避免 Compress-Archive 写出 Resources\xxx 这种非标准路径（Linux/部分解压器会解错）。
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 if (Test-Path $zip) { Remove-Item $zip -Force }
 $fs = [IO.File]::Open($zip, [IO.FileMode]::CreateNew)
@@ -50,7 +46,6 @@ try {
     } finally { $za.Dispose() }
 } finally { $fs.Dispose() }
 
-# 解压副本（best effort）
 $synced = $true
 try {
     if (Test-Path $unpacked) { Remove-Item $unpacked -Recurse -Force -ErrorAction Stop }
