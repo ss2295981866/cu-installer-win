@@ -87,7 +87,8 @@ Public Module ModArchive
         Dim ext As String = ExtensionOf(filePath)
         If ext <> ".dll" Then Throw New NotSupportedException("只支持单个 .dll 或 zip/7z/rar 压缩包，这个是 " & ext)
 
-        Dim target As String = UniqueFolder(Path.Combine(game.PluginsDir, DiskFolderName(displayName, folderId)))
+        ' 按用户要求：单个 dll 也直接放 plugins，不再建 <id> 目录
+        Dim target As String = game.PluginsDir
         Directory.CreateDirectory(target)
         Dim wanted As String = If(String.IsNullOrWhiteSpace(fileNameOverride), Path.GetFileName(filePath), fileNameOverride.Trim())
         wanted = SanitizeFolderName(Path.GetFileName(wanted))
@@ -254,8 +255,9 @@ Public Module ModArchive
             Return result
         End If
 
-        Dim stripPrefix As String = CommonTopFolder(folder, payload)
-        Dim target2 As String = UniqueFolder(Path.Combine(game.PluginsDir, DiskFolderName(displayName, folderId)))
+        ' 按用户要求：不再包一层 <id> 目录；有文件夹就原样搬，没文件夹就直接摊在 plugins 下
+        Dim stripPrefix As String = ""
+        Dim target2 As String = game.PluginsDir
         Directory.CreateDirectory(target2)
 
         For Each f As String In payload
