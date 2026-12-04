@@ -23,6 +23,7 @@ Public Class PageSetup
     End Sub
 
     Public Overrides Sub RefreshPage()
+        LoadTransSettings()
         _ready = False
         Try
             Dim t As String = If(ModMain.Config IsNot Nothing, ModMain.Config.Theme, "auto")
@@ -398,4 +399,87 @@ Public Class PageSetup
         End If
     End Sub
 
+
+    ' ---------------- 翻译 ----------------
+    Private ReadOnly TransValues As String() = {"free", "openai", "baidu"}
+    Private ReadOnly TransLabels As String() = {"免费（MyMemory，不用 Key）", "OpenAI 兼容（DeepSeek 等）", "百度翻译"}
+
+    Private Sub LoadTransSettings()
+        If CmbTrans Is Nothing Then Return
+        CmbTrans.Items.Clear()
+        For Each s As String In TransLabels
+            CmbTrans.Items.Add(s)
+        Next
+        Dim c As ModConfig = ModConfig.Load()
+        Dim idx As Integer = Array.IndexOf(TransValues, If(c.TransProvider, "free"))
+        If idx < 0 Then idx = 0
+        CmbTrans.SelectedIndex = idx
+        TxtTransBase.Text = c.TransBase
+        TxtTransModel.Text = c.TransModel
+        If TxtTransKey IsNot Nothing Then TxtTransKey.Password = c.TransKey
+        TxtBaiduId.Text = c.BaiduAppId
+        If TxtBaiduSecret IsNot Nothing Then TxtBaiduSecret.Password = c.BaiduSecret
+        UpdateTransPanels()
+        LabTransState.Text = "当前：" & TransLabels(idx)
+    End Sub
+
+    Private Sub UpdateTransPanels()
+        If PanOpenAi Is Nothing Then Return
+        Dim isOpenAi As Boolean = (CmbTrans.SelectedIndex = 1)
+        Dim isBaidu As Boolean = (CmbTrans.SelectedIndex = 2)
+        PanOpenAi.Visibility = If(isOpenAi, Visibility.Visible, Visibility.Collapsed)
+        PanOpenAi2.Visibility = PanOpenAi.Visibility
+        PanOpenAi3.Visibility = PanOpenAi.Visibility
+        PanBaidu.Visibility = If(isBaidu, Visibility.Visible, Visibility.Collapsed)
+    End Sub
+
+    Private Sub CmbTrans_Changed(sender As Object, e As SelectionChangedEventArgs)
+        UpdateTransPanels()
+    End Sub
+
+    Private Function CollectTransConfig() As ModConfig
+        Dim c As ModConfig = ModConfig.Load()
+        Dim i As Integer = If(CmbTrans.SelectedIndex < 0, 0, CmbTrans.SelectedIndex)
+        c.TransProvider = TransValues(i)
+        c.TransBase = If(TxtTransBase.Text, "").Trim()
+        c.TransKey = If(TxtTransKey.Password, "").Trim()
+        c.TransModel = If(TxtTransModel.Text, "").Trim()
+        c.BaiduAppId = If(TxtBaiduId.Text, "").Trim()
+        c.BaiduSecret = If(TxtBaiduSecret.Password, "").Trim()
+        Return c
+    End Function
+
+    Private Sub SaveTrans(sender As Object, e As RoutedEventArgs)
+        Try
+            Dim c As ModConfig = CollectTransConfig()
+            c.Save()
+            LabTransState.Text = "已保存"
+            MyHint.Show("翻译设置已保存", "ok")
+        Catch ex As Exception
+            LabTransState.Text = "保存失败：" & ModBase.FriendlyException(ex)
+        End Try
+    End Sub
+
+    Private Sub TestTrans(sender As Object, e As RoutedEventArgs)
+        Try
+            Dim c As ModConfig = CollectTransConfig()
+            c.Save()
+        Catch ex As Exception
+            LabTransState.Text = "保存失败：" & ModBase.FriendlyException(ex)
+            Return
+        End Try
+        If Not ModTrans.Enabled() Then
+            LabTransState.Text = "当前服务商还没填好 Key"
+            Return
+        End If
+        LabTransState.Text = "正在测试…"
+        Task.Run(Sub()
+                     Try
+                         Dim r As String = ModTrans.Translate("A definitive open-source modding library with documentation and examples.")
+                         Dispatcher.BeginInvoke(Sub() LabTransState.Text = "译文：" & r)
+                     Catch ex As Exception
+                         Dispatcher.BeginInvoke(Sub() LabTransState.Text = "失败：" & ModBase.FriendlyException(ex))
+                     End Try
+                 End Sub)
+    End Sub
 End Class
