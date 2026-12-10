@@ -1,4 +1,4 @@
-# CU Installer（未知伤亡管理器）· Windows 版
+﻿# CU Installer（未知伤亡管理器）· Windows 版
 
 > **下载**：[Releases · 最新版](https://github.com/ss2295981866/cu-installer-win/releases/latest)（当前 v1.4）
 > **模组索引**：[rblh.cn/cu/mods.json](https://rblh.cn/cu/mods.json)　·　**运行 Wiki**：[wiki.rblh.cn](https://wiki.rblh.cn/)
