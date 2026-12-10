@@ -32,6 +32,30 @@
             </c:MyCard>
             <c:MyCard Margin="0,0,0,10">
                 <StackPanel>
+                    <TextBlock Text="存档修改（危险）" Style="{StaticResource TxtH2}" />
+                    <StackPanel x:Name="PanelKey" Margin="0,10,0,0">
+                        <TextBlock Style="{StaticResource TxtSub}" TextWrapping="Wrap"
+                                   Text="这个功能需要赞助解锁。赞助作者后可获得密钥，填在下面。" />
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <TextBox x:Name="TxtKey" Width="190" Height="30" VerticalContentAlignment="Center"
+                                     ToolTip="输入赞助密钥" />
+                            <Button x:Name="BtnUnlock" Content="解锁" Style="{StaticResource BtnSmall}"
+                                    Margin="6,0,0,0" Click="BtnUnlock_Click" />
+                            <TextBlock x:Name="LabKeyState" VerticalAlignment="Center" Margin="10,0,0,0" FontSize="11"
+                                       Foreground="{DynamicResource BrushSub}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <CheckBox x:Name="ChkAllowSaveEdit" Content="允许在存档详情里右键修改物品"
+                              Margin="0,10,0,0" Checked="ChkAllowSaveEdit_Changed" Unchecked="ChkAllowSaveEdit_Changed" />
+                    <TextBlock Style="{StaticResource TxtSub}" Margin="0,6,0,0" TextWrapping="Wrap"
+                               Text="开启后：存档 → 详情 → 背包 里可以右键格子做「复制 / 粘贴 / 添加 / 修改 / 删除」。改动先留在内存，点「保存改动」才写进存档；写之前会自动备份，写完会回读校验，校验不过就放弃写入。" />
+                    <TextBlock Style="{StaticResource TxtSub}" Margin="0,6,0,0" TextWrapping="Wrap"
+                               Foreground="{DynamicResource BrushWarn}"
+                               Text="风险：游戏没有公开存档格式文档，字段语义是靠反推的；改错可能让这一局读不出来。改之前请先关掉游戏，并保留备份。" />
+                </StackPanel>
+            </c:MyCard>
+            <c:MyCard Margin="0,0,0,10">
+                <StackPanel>
                     <TextBlock Text="位置" Style="{StaticResource TxtH2}" />
                     <ContentControl x:Name="PathList" Margin="0,8,0,0" />
                     <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
@@ -54,12 +78,60 @@
                                 FontSize="13" Click="OpenAuthorHome" />
                         <Button Content="赞助作者" Style="{StaticResource BtnAfdian}" MinWidth="132" Height="34"
                                 FontSize="13" Margin="10,0,0,0" Click="OpenAfdian" />
+                        <Button Content="反馈问题" Style="{StaticResource BtnGhost}" MinWidth="132" Height="34"
+                                FontSize="13" Margin="10,0,0,0" Click="OpenFeedback"
+                                ToolTip="打开 rblh.cn/feedback，报告 bug 或提建议" />
                     </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <Button x:Name="BtnCheckUpdate" Content="检查更新" Style="{StaticResource BtnGhost}"
+                                MinWidth="132" Height="34" FontSize="13" Click="CheckUpdate_Click" />
+                        <Button x:Name="BtnDoUpdate" Content="立即更新" Style="{StaticResource BtnNormal}"
+                                MinWidth="132" Height="34" FontSize="13" Margin="10,0,0,0"
+                                Visibility="Collapsed" Click="DoUpdate_Click" />
+                    </StackPanel>
+                    <TextBlock x:Name="LabUpdateState" Style="{StaticResource TxtSub}" Margin="0,6,0,0"
+                               FontSize="11" TextWrapping="Wrap" />
                 </StackPanel>
             </c:MyCard>
 
 
 
+            <c:MyCard Margin="0,0,0,10">
+                <StackPanel>
+                    <TextBlock Text="翻译" Style="{StaticResource TxtH2}" />
+                    <TextBlock Style="{StaticResource TxtSub}" Margin="0,6,0,0"
+                               Text="给模组名称和简介加「译」按钮。默认用免费接口（MyMemory，不用 Key，每天约 5000 词）。" />
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <TextBlock Text="服务商" VerticalAlignment="Center" />
+                        <ComboBox x:Name="CmbTrans" Width="230" Margin="10,0,0,0"
+                                  VerticalContentAlignment="Center" SelectionChanged="CmbTrans_Changed" />
+                    </StackPanel>
+                    <StackPanel x:Name="PanOpenAi" Orientation="Horizontal" Margin="0,8,0,0">
+                        <TextBlock Text="接口地址" VerticalAlignment="Center" />
+                        <TextBox x:Name="TxtTransBase" Width="330" Margin="10,0,0,0" />
+                    </StackPanel>
+                    <StackPanel x:Name="PanOpenAi2" Orientation="Horizontal" Margin="0,8,0,0">
+                        <TextBlock Text="API Key" VerticalAlignment="Center" />
+                        <PasswordBox x:Name="TxtTransKey" Width="330" Margin="10,0,0,0" />
+                    </StackPanel>
+                    <StackPanel x:Name="PanOpenAi3" Orientation="Horizontal" Margin="0,8,0,0">
+                        <TextBlock Text="模型" VerticalAlignment="Center" />
+                        <TextBox x:Name="TxtTransModel" Width="200" Margin="10,0,0,0" />
+                    </StackPanel>
+                    <StackPanel x:Name="PanBaidu" Orientation="Horizontal" Margin="0,8,0,0">
+                        <TextBlock Text="AppID" VerticalAlignment="Center" />
+                        <TextBox x:Name="TxtBaiduId" Width="200" Margin="10,0,0,0" />
+                        <TextBlock Text="密钥" VerticalAlignment="Center" Margin="14,0,0,0" />
+                        <PasswordBox x:Name="TxtBaiduSecret" Width="200" Margin="10,0,0,0" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <Button Content="保存" Style="{StaticResource BtnSmall}" Click="SaveTrans" />
+                        <Button Content="测试翻译" Style="{StaticResource BtnGhost}" Margin="8,0,0,0" Click="TestTrans" />
+                        <TextBlock x:Name="LabTransState" VerticalAlignment="Center" Margin="12,0,0,0"
+                                   Style="{StaticResource TxtSub}" />
+                    </StackPanel>
+                </StackPanel>
+            </c:MyCard>
             <c:MyCard>
                 <StackPanel>
                     <TextBlock Text="重置" Style="{StaticResource TxtH2}" />

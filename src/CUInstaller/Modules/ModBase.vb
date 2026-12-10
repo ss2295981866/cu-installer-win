@@ -266,4 +266,34 @@ Public Module ModBase
                c.StartsWith(p & Path.DirectorySeparatorChar.ToString(), StringComparison.OrdinalIgnoreCase)
     End Function
 
+
+
+    ' ---------------- 拖放（管理员运行也能拖） ----------------
+
+    Private Const WM_DROPFILES As UInteger = &H233
+    Private Const WM_COPYDATA As UInteger = &H4A
+    Private Const WM_COPYGLOBALDATA As UInteger = &H49
+    Private Const MSGFLT_ALLOW As UInteger = 1
+
+    <Runtime.InteropServices.DllImport("user32.dll", SetLastError:=True)>
+    Private Function ChangeWindowMessageFilterEx(hWnd As IntPtr, msg As UInteger, action As UInteger,
+                                                ByRef filter As IntPtr) As Boolean
+    End Function
+
+    ''' <summary>
+    ''' 程序以管理员运行时，Windows 的 UIPI 会拦掉资源管理器拖来的文件消息。
+    ''' 这里显式放行拖放相关的三条消息，否则「拖进去」在提权下完全没反应。
+    ''' </summary>
+    Public Sub AllowElevatedDrop(hWnd As IntPtr)
+        If hWnd = IntPtr.Zero Then Return
+        Try
+            Dim dummy As IntPtr = IntPtr.Zero
+            ChangeWindowMessageFilterEx(hWnd, WM_DROPFILES, MSGFLT_ALLOW, dummy)
+            ChangeWindowMessageFilterEx(hWnd, WM_COPYDATA, MSGFLT_ALLOW, dummy)
+            ChangeWindowMessageFilterEx(hWnd, WM_COPYGLOBALDATA, MSGFLT_ALLOW, dummy)
+            LogInfo("已放行拖放消息（提权运行也能拖文件进来）")
+        Catch ex As Exception
+            LogWarn("放行拖放消息失败：" & ex.Message)
+        End Try
+    End Sub
 End Module

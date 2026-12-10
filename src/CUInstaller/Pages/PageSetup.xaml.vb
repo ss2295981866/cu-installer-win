@@ -23,6 +23,7 @@ Public Class PageSetup
     End Sub
 
     Public Overrides Sub RefreshPage()
+        LoadTransSettings()
         _ready = False
         Try
             Dim t As String = If(ModMain.Config IsNot Nothing, ModMain.Config.Theme, "auto")
@@ -35,7 +36,11 @@ Public Class PageSetup
                     CmbTheme.SelectedIndex = 0
             End Select
             If ModMain.Config IsNot Nothing Then
+                _loadingSetup = True
                 If ChkRunAsAdmin IsNot Nothing Then ChkRunAsAdmin.IsChecked = ModMain.Config.RunAsAdmin
+                UpdateKeyUi()
+                If ChkAllowSaveEdit IsNot Nothing Then ChkAllowSaveEdit.IsChecked = ModMain.Config.AllowSaveEdit
+                _loadingSetup = False
                 If LabAdminState IsNot Nothing Then
                     If ModBase.IsElevated() Then
                         LabAdminState.Text = "当前：已以管理员身份运行"
@@ -151,6 +156,18 @@ Public Class PageSetup
         End Try
     End Sub
 
+    ''' <summary>问题反馈页（想换成别的地址改这里）。</summary>
+    Private Const FeedbackUrl As String = "https://rblh.cn/feedback/"
+
+    Private Sub OpenFeedback(sender As Object, e As RoutedEventArgs)
+        Try
+            Process.Start(New ProcessStartInfo(FeedbackUrl) With {.UseShellExecute = True})
+            MyHint.Show("已在浏览器打开反馈页", "ok")
+        Catch ex As Exception
+            ShowError("打开反馈页失败：" & FeedbackUrl, ex)
+        End Try
+    End Sub
+
     ''' <summary>把自身哈希摊给用户看——怀疑被掉包或被误报时用得上。</summary>
     Private Sub ShowSignatureInfo(sender As Object, e As RoutedEventArgs)
         Try
@@ -186,6 +203,77 @@ Public Class PageSetup
         Next
         Return sb.ToString()
     End Function
+
+    ''' <summary>存档修改开关：开启要过两道警告。</summary>
+    ''' <summary>同步密钥区：已解锁就显示已解锁并隐藏输入，没解锁则禁用勾选框。</summary>
+    Private Sub UpdateKeyUi()
+        If LabKeyState Is Nothing Then Return
+        Dim unlocked As Boolean = ModMain.Config IsNot Nothing AndAlso ModMain.Config.SaveEditUnlocked()
+        If unlocked Then
+            PanelKey.Visibility = Visibility.Collapsed
+            LabKeyState.Text = ""
+        Else
+            PanelKey.Visibility = Visibility.Visible
+            LabKeyState.Text = "未解锁"
+            If TxtKey IsNot Nothing AndAlso TxtKey.Text.Length = 0 Then TxtKey.Text = ""
+        End If
+        If ChkAllowSaveEdit IsNot Nothing Then
+            ChkAllowSaveEdit.IsEnabled = unlocked
+            If Not unlocked Then
+                ChkAllowSaveEdit.ToolTip = "需要赞助密钥解锁后才能开启"
+                _loadingSetup = True
+                ChkAllowSaveEdit.IsChecked = False
+                _loadingSetup = False
+            Else
+                ChkAllowSaveEdit.ToolTip = Nothing
+            End If
+        End If
+    End Sub
+
+    Private Sub BtnUnlock_Click(sender As Object, e As RoutedEventArgs)
+        Dim key As String = If(TxtKey.Text, "").Trim()
+        If key.Length = 0 Then
+            MyHint.Show("先输入赞助密钥", "warn")
+            Return
+        End If
+        If ModMain.Config.UnlockSaveEdit(key) Then
+            ModMain.Config.Save()
+            MyHint.Show("解锁成功，勾上下面的开关就能用了", "ok")
+            UpdateKeyUi()
+        Else
+            MyHint.Show("密钥不对。赞助作者后可获得密钥。", "error")
+            TxtKey.SelectAll()
+            TxtKey.Focus()
+        End If
+    End Sub
+    Private _loadingSetup As Boolean = False
+
+    Private Sub ChkAllowSaveEdit_Changed(sender As Object, e As RoutedEventArgs)
+        If _loadingSetup Then Return
+        Dim want As Boolean = If(ChkAllowSaveEdit.IsChecked, False)
+        If want Then
+            Dim ok1 As Boolean = MyMsg.Confirm(FormMain.Current, "开启存档修改？",
+                "这个功能会直接改写存档文件（.sv）。" & vbCrLf & vbCrLf &
+                "· 存档格式没有官方文档，字段是反推出来的" & vbCrLf &
+                "· 改错可能让这一局读不出来" & vbCrLf &
+                "· 每次写回前会自动备份，但备份也可能被你自己删掉" & vbCrLf & vbCrLf &
+                "确认要开启吗？", "我了解，开启", "取消", MyMsg.MsgKind.Warning)
+            If Not ok1 Then
+                ChkAllowSaveEdit.IsChecked = False
+                Return
+            End If
+            Dim ok2 As Boolean = MyMsg.Confirm(FormMain.Current, "再确认一次",
+                "开启后，存档详情窗口里右键格子就能改物品（复制 / 粘贴 / 添加 / 修改 / 删除）。" & vbCrLf & vbCrLf &
+                "改之前请先关闭游戏——游戏运行中写入可能失败或写坏。", "确认开启", "取消", MyMsg.MsgKind.Warning)
+            If Not ok2 Then
+                ChkAllowSaveEdit.IsChecked = False
+                Return
+            End If
+        End If
+        ModMain.Config.AllowSaveEdit = want
+        ModMain.Config.Save()
+        MyHint.Show(If(want, "已开启存档修改（详情窗口右键可用）", "已关闭存档修改"), If(want, "warn", "ok"))
+    End Sub
 
     Private Sub ChkRunAsAdmin_Changed(sender As Object, e As RoutedEventArgs)
         If Not _ready Then Return
@@ -268,4 +356,217 @@ Public Class PageSetup
         MyHint.Show("设置已重置", "ok")
     End Sub
 
+
+    ' ---------------- 程序自身的更新（GitHub Releases）----------------
+
+    Private _latestRelease As ReleaseInfo = Nothing
+
+    Private Sub CheckUpdate_Click(sender As Object, e As RoutedEventArgs)
+        If BtnCheckUpdate Is Nothing OrElse Not BtnCheckUpdate.IsEnabled Then Return
+        BtnCheckUpdate.IsEnabled = False
+        BtnCheckUpdate.Content = "检查中…"
+        If BtnDoUpdate IsNot Nothing Then BtnDoUpdate.Visibility = Visibility.Collapsed
+        If LabUpdateState IsNot Nothing Then LabUpdateState.Text = "正在查询 GitHub…"
+
+        Task.Run(Sub()
+                     Dim info As ReleaseInfo = Nothing
+                     Dim err As String = ""
+                     Try
+                         info = ModSelfUpdate.FetchLatest()
+                     Catch ex As Exception
+                         err = ModBase.FriendlyException(ex)
+                     End Try
+                     Ui(Sub()
+                            BtnCheckUpdate.IsEnabled = True
+                            BtnCheckUpdate.Content = "检查更新"
+                            If err.Length > 0 Then
+                                LabUpdateState.Text = "检查失败：" & err
+                                LabUpdateState.SetResourceReference(TextBlock.ForegroundProperty, "BrushWarn")
+                                Return
+                            End If
+                            _latestRelease = info
+                            Dim newer As Boolean = ModSelfUpdate.IsNewer(info.Tag, AppVersion)
+                            If newer Then
+                                LabUpdateState.SetResourceReference(TextBlock.ForegroundProperty, "BrushAccent")
+                                Dim when_ As String = ""
+                                Try
+                                    If info.PublishedAt.Length > 0 Then when_ = " · " & DateTime.Parse(info.PublishedAt).ToLocalTime().ToString("yyyy-MM-dd")
+                                Catch ex As Exception
+                                End Try
+                                Dim sizeText As String = If(info.AssetSize > 0, "（" & ModBase.HumanSize(info.AssetSize) & "）", "")
+                                LabUpdateState.Text = "发现新版本 " & info.Tag & "（当前 v" & AppVersion & "）" & when_ & sizeText & vbCrLf &
+                                                      "点「立即更新」会下载并替换当前程序，替换期间程序会重启。"
+                                BtnDoUpdate.Visibility = Visibility.Visible
+                            Else
+                                LabUpdateState.SetResourceReference(TextBlock.ForegroundProperty, "BrushOk")
+                                LabUpdateState.Text = "已是最新版本（v" & AppVersion & "）"
+                            End If
+                        End Sub)
+                 End Sub)
+    End Sub
+
+    Private Sub DoUpdate_Click(sender As Object, e As RoutedEventArgs)
+        Dim info As ReleaseInfo = _latestRelease
+        If info Is Nothing Then Return
+        If Not MyMsg.Confirm(FormMain.Current, "更新到 " & info.Tag & "？",
+                             "会下载 " & If(info.AssetName, "更新包") & "，解压后关闭本程序、覆盖文件再自动打开。" & vbCrLf & vbCrLf &
+                             "你的设置、安装记录、模组都不会被影响（它们不在程序目录里）。", "立即更新", "取消") Then Return
+
+        If BtnDoUpdate IsNot Nothing Then BtnDoUpdate.IsEnabled = False
+        If BtnCheckUpdate IsNot Nothing Then BtnCheckUpdate.IsEnabled = False
+
+        Task.Run(Sub()
+                     Dim staging As String = ""
+                     Dim err As String = ""
+                     Try
+                         Dim pkgDir As String = IO.Path.Combine(ModBase.DataDir(), "update")
+                         IO.Directory.CreateDirectory(pkgDir)
+                         Dim pkg As String = IO.Path.Combine(pkgDir, "pkg-" & info.Tag & ".zip")
+                         Ui(Sub()
+                                LabUpdateState.SetResourceReference(TextBlock.ForegroundProperty, "BrushSub")
+                                LabUpdateState.Text = "正在下载更新包…"
+                            End Sub)
+                         Dim progress As Action(Of Long, Long) = Sub(done As Long, total As Long)
+                                                                   If total > 0 Then
+                                                                       Ui(Sub() LabUpdateState.Text = "正在下载更新包 " & ModBase.HumanSize(done) & " / " & ModBase.HumanSize(total) & "…")
+                                                                   End If
+                                                               End Sub
+                         ModSelfUpdate.DownloadPackage(info, pkg, progress)
+                         Ui(Sub() LabUpdateState.Text = "正在解压…")
+                         staging = ModSelfUpdate.ExtractPackage(pkg, info.Tag)
+                     Catch ex As Exception
+                         err = ModBase.FriendlyException(ex)
+                     End Try
+
+                     If err.Length > 0 Then
+                         Ui(Sub()
+                                LabUpdateState.SetResourceReference(TextBlock.ForegroundProperty, "BrushWarn")
+                                LabUpdateState.Text = "更新失败：" & err
+                                If BtnDoUpdate IsNot Nothing Then BtnDoUpdate.IsEnabled = True
+                                If BtnCheckUpdate IsNot Nothing Then BtnCheckUpdate.IsEnabled = True
+                            End Sub)
+                         Return
+                     End If
+
+                     Dim scriptPath As String = ""
+                     Try
+                         Dim me_ As Process = Process.GetCurrentProcess()
+                         scriptPath = ModSelfUpdate.WriteUpdaterScript(staging, ModBase.AppDir(), IO.Path.GetFileName(me_.MainModule.FileName), me_.Id)
+                     Catch ex As Exception
+                         err = ModBase.FriendlyException(ex)
+                     End Try
+                     If err.Length > 0 Then
+                         Ui(Sub()
+                                LabUpdateState.SetResourceReference(TextBlock.ForegroundProperty, "BrushWarn")
+                                LabUpdateState.Text = "生成更新脚本失败：" & err & "（新版本已解压在 " & staging & "）"
+                            End Sub)
+                         Return
+                     End If
+
+                     Ui(Sub()
+                            LabUpdateState.Text = "正在退出并替换程序…"
+                            Try
+                                Dim psi As New ProcessStartInfo("powershell.exe",
+                                    "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File """ & scriptPath & """")
+                                psi.UseShellExecute = False
+                                psi.CreateNoWindow = True
+                                Process.Start(psi)
+                            Catch ex As Exception
+                            End Try
+                            Application.Current.Shutdown()
+                        End Sub)
+                 End Sub)
+    End Sub
+
+    Private Sub Ui(action As Action)
+        If Dispatcher.CheckAccess() Then
+            action()
+        Else
+            Dispatcher.BeginInvoke(action)
+        End If
+    End Sub
+
+
+    ' ---------------- 翻译 ----------------
+    Private ReadOnly TransValues As String() = {"free", "openai", "baidu"}
+    Private ReadOnly TransLabels As String() = {"免费（MyMemory，不用 Key）", "OpenAI 兼容（DeepSeek 等）", "百度翻译"}
+
+    Private Sub LoadTransSettings()
+        If CmbTrans Is Nothing Then Return
+        CmbTrans.Items.Clear()
+        For Each s As String In TransLabels
+            CmbTrans.Items.Add(s)
+        Next
+        Dim c As ModConfig = ModConfig.Load()
+        Dim idx As Integer = Array.IndexOf(TransValues, If(c.TransProvider, "free"))
+        If idx < 0 Then idx = 0
+        CmbTrans.SelectedIndex = idx
+        TxtTransBase.Text = c.TransBase
+        TxtTransModel.Text = c.TransModel
+        If TxtTransKey IsNot Nothing Then TxtTransKey.Password = c.TransKey
+        TxtBaiduId.Text = c.BaiduAppId
+        If TxtBaiduSecret IsNot Nothing Then TxtBaiduSecret.Password = c.BaiduSecret
+        UpdateTransPanels()
+        LabTransState.Text = "当前：" & TransLabels(idx)
+    End Sub
+
+    Private Sub UpdateTransPanels()
+        If PanOpenAi Is Nothing Then Return
+        Dim isOpenAi As Boolean = (CmbTrans.SelectedIndex = 1)
+        Dim isBaidu As Boolean = (CmbTrans.SelectedIndex = 2)
+        PanOpenAi.Visibility = If(isOpenAi, Visibility.Visible, Visibility.Collapsed)
+        PanOpenAi2.Visibility = PanOpenAi.Visibility
+        PanOpenAi3.Visibility = PanOpenAi.Visibility
+        PanBaidu.Visibility = If(isBaidu, Visibility.Visible, Visibility.Collapsed)
+    End Sub
+
+    Private Sub CmbTrans_Changed(sender As Object, e As SelectionChangedEventArgs)
+        UpdateTransPanels()
+    End Sub
+
+    Private Function CollectTransConfig() As ModConfig
+        Dim c As ModConfig = ModConfig.Load()
+        Dim i As Integer = If(CmbTrans.SelectedIndex < 0, 0, CmbTrans.SelectedIndex)
+        c.TransProvider = TransValues(i)
+        c.TransBase = If(TxtTransBase.Text, "").Trim()
+        c.TransKey = If(TxtTransKey.Password, "").Trim()
+        c.TransModel = If(TxtTransModel.Text, "").Trim()
+        c.BaiduAppId = If(TxtBaiduId.Text, "").Trim()
+        c.BaiduSecret = If(TxtBaiduSecret.Password, "").Trim()
+        Return c
+    End Function
+
+    Private Sub SaveTrans(sender As Object, e As RoutedEventArgs)
+        Try
+            Dim c As ModConfig = CollectTransConfig()
+            c.Save()
+            LabTransState.Text = "已保存"
+            MyHint.Show("翻译设置已保存", "ok")
+        Catch ex As Exception
+            LabTransState.Text = "保存失败：" & ModBase.FriendlyException(ex)
+        End Try
+    End Sub
+
+    Private Sub TestTrans(sender As Object, e As RoutedEventArgs)
+        Try
+            Dim c As ModConfig = CollectTransConfig()
+            c.Save()
+        Catch ex As Exception
+            LabTransState.Text = "保存失败：" & ModBase.FriendlyException(ex)
+            Return
+        End Try
+        If Not ModTrans.Enabled() Then
+            LabTransState.Text = "当前服务商还没填好 Key"
+            Return
+        End If
+        LabTransState.Text = "正在测试…"
+        Task.Run(Sub()
+                     Try
+                         Dim r As String = ModTrans.Translate("A definitive open-source modding library with documentation and examples.")
+                         Dispatcher.BeginInvoke(Sub() LabTransState.Text = "译文：" & r)
+                     Catch ex As Exception
+                         Dispatcher.BeginInvoke(Sub() LabTransState.Text = "失败：" & ModBase.FriendlyException(ex))
+                     End Try
+                 End Sub)
+    End Sub
 End Class

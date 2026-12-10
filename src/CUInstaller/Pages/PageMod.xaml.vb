@@ -6,6 +6,23 @@ Imports System.Windows.Media
 
 Public Class PageMod
 
+    ''' <summary>已装目录 → 中文显示名（磁盘目录名是英文 slug，界面仍显示中文名）。</summary>
+    Private _displayNames As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+
+    Private Sub ReloadDisplayNames()
+        Try
+            _displayNames = New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+            For Each r As ModInstallRef In ModInstalls.Load()
+                If r IsNot Nothing AndAlso Not String.IsNullOrEmpty(r.Target) AndAlso Not String.IsNullOrEmpty(r.Name) Then
+                    Dim key As String = IO.Path.GetFullPath(r.Target).TrimEnd(IO.Path.DirectorySeparatorChar)
+                    _displayNames(key) = r.Name
+                End If
+            Next
+        Catch ex As Exception
+            _displayNames = New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+        End Try
+    End Sub
+
     Public Overrides ReadOnly Property Title As String
         Get
             Return "模组"
@@ -56,49 +73,11 @@ Public Class PageMod
     End Sub
 
     Private Sub InstallDropped(paths As String())
-        If ModMain.Game Is Nothing OrElse Not ModMain.Game.IsValid Then
-            MyMsg.Info(FormMain.Current, "先选游戏目录", "回到「主页」选择包含 CasualtiesUnknown.exe 的文件夹，再拖文件进来。")
-            Return
-        End If
-
-        Mouse.OverrideCursor = Cursors.Wait
-        Dim outcome As DropOutcome
-        Try
-            outcome = ModDrop.Route(ModMain.Game, paths)
-        Finally
-            Mouse.OverrideCursor = Nothing
-        End Try
-
-        ' json 可能是语言包 → 问一下再导
-        If outcome.LangJsonFiles.Count > 0 Then
-            Dim names As New List(Of String)()
-            For Each f As String In outcome.LangJsonFiles
-                names.Add(Path.GetFileName(f))
-            Next
-            If MyMsg.Confirm(FormMain.Current, "这些像是语言包",
-                             "发现 " & outcome.LangJsonFiles.Count & " 个 json：" & vbCrLf &
-                             String.Join("、", names.ToArray()) & vbCrLf & vbCrLf &
-                             "要导入到 CasualtiesUnknown_DataLang 吗？", "导入语言包", "先不管") Then
-                Dim errors As New List(Of String)()
-                Dim ok As Integer = ModLang.Import(ModMain.Game, outcome.LangJsonFiles, errors)
-                outcome.Installed += ok
-                For Each err As String In errors
-                    outcome.Errors.Add(err)
-                Next
-                If ok > 0 Then MyHint.Show("已导入 " & ok & " 个语言包", "ok")
-            End If
-        End If
-
+        ModDropUi.Install(FormMain.Current, ModMain.Game, paths)
         BuildRows()
-        If outcome.HasError OrElse outcome.Skipped.Count > 0 Then
-            MyMsg.Info(FormMain.Current, "拖入结果", outcome.Summary)
-        ElseIf outcome.Installed > 0 Then
-            MyHint.Show(outcome.Summary.Replace(vbCrLf, " "), "ok")
-        Else
-            MyHint.Show("没有可安装的内容")
-        End If
+        Dim fm As FormMain = FormMain.Current
+        If fm IsNot Nothing Then fm.RefreshAll()
     End Sub
-
     Private Sub UpdateSearchHint()
         If LabSearchHint Is Nothing Then Return
         LabSearchHint.Visibility = If(String.IsNullOrEmpty(TxtSearch.Text), Visibility.Visible, Visibility.Collapsed)
@@ -118,6 +97,7 @@ Public Class PageMod
     Private Sub BuildRows()
         If ListMods Is Nothing Then Return
         ListMods.Children.Clear()
+        ReloadDisplayNames()
 
         If ModMain.Game Is Nothing OrElse Not ModMain.Game.IsValid Then
             LabSummary.Text = ""
@@ -134,12 +114,27 @@ Public Class PageMod
         End Try
 
         Dim enabled As Integer = 0
+        Dim resCount As Integer = 0
+        Dim modCount As Integer = 0
         For Each m As PluginInfo In mods
-            If m.Enabled Then enabled += 1
+            If m.IsResourceFolder Then
+                resCount += 1
+            Else
+                modCount += 1
+                If m.Enabled Then enabled += 1
+            End If
         Next
-        LabSummary.Text = "共 " & mods.Count & " 个模组，启用 " & enabled & " 个，禁用 " & (mods.Count - enabled) & " 个。" &
-                          If(mods.Count > 0, "　禁用只是改名，不会删文件。", "")
+        LabSummary.Text = "共 " & modCount & " 个模组，启用 " & enabled & " 个，禁用 " & (modCount - enabled) & " 个。" &
+                          If(resCount > 0, "　另有 " & resCount & " 个资源目录（贴图/配置，不是插件）。", "") &
+                          If(modCount > 0, "　禁用只是改名，不会删文件。", "")
 
+        Try
+            Dim dupes As List(Of String) = ModPlugins.FindDuplicateDlls(ModMain.Game)
+            If dupes.Count > 0 Then
+                LabSummary.Text &= "　·　发现重复库：" & String.Join("、", dupes.ToArray()) & "（可能互相冲突）"
+            End If
+        Catch ex As Exception
+        End Try
         If LabDropHint IsNot Nothing Then
             If ModBase.IsElevated() Then
                 LabDropHint.Text = "管理员运行中：从资源管理器拖文件可能被系统拦截，请用「导入模组」"
@@ -187,7 +182,14 @@ Public Class PageMod
         titleRow.Orientation = Orientation.Horizontal
 
         Dim name As New TextBlock()
-        name.Text = m.Name
+        Dim shownName As String = m.Name
+        Try
+            Dim key As String = IO.Path.GetFullPath(m.FullPath).TrimEnd(IO.Path.DirectorySeparatorChar)
+            Dim mapped As String = ""
+            If _displayNames.TryGetValue(key, mapped) AndAlso mapped.Length > 0 Then shownName = mapped
+        Catch ex As Exception
+        End Try
+        name.Text = shownName
         name.FontWeight = FontWeights.SemiBold
         name.VerticalAlignment = VerticalAlignment.Center
         titleRow.Children.Add(name)
@@ -199,7 +201,11 @@ Public Class PageMod
         chip.VerticalAlignment = VerticalAlignment.Center
         Dim chipText As New TextBlock()
         chipText.FontSize = 10
-        If m.IsEmptyFolder Then
+        If m.IsResourceFolder Then
+            chip.SetResourceReference(Border.BackgroundProperty, "BrushHover")
+            chipText.SetResourceReference(TextBlock.ForegroundProperty, "BrushSub")
+            chipText.Text = "资源目录"
+        ElseIf m.IsEmptyFolder Then
             chip.SetResourceReference(Border.BackgroundProperty, "BrushHover")
             chipText.SetResourceReference(TextBlock.ForegroundProperty, "BrushWarn")
             chipText.Text = "空文件夹"
@@ -230,7 +236,10 @@ Public Class PageMod
         Grid.SetColumn(actions, 1)
 
         Dim btnToggle As New Button()
-        btnToggle.Content = If(m.RawEnabled, "禁用", "启用")
+        ' 文案跟随「真实生效状态」，避免按钮写的和做的不一致
+        btnToggle.Content = If(m.Enabled, "禁用", "启用")
+        ' 资源目录不能改名：改了模组就找不到贴图/配置
+        btnToggle.Visibility = If(m.IsResourceFolder, Visibility.Collapsed, Visibility.Visible)
         btnToggle.Style = CType(Application.Current.Resources("BtnSmall"), Style)
         btnToggle.MinWidth = 58
         AddHandler btnToggle.Click, Sub(s As Object, e As RoutedEventArgs) Toggle(m)
@@ -249,6 +258,8 @@ Public Class PageMod
         btnDelete.Margin = New Thickness(4, 0, 0, 0)
         btnDelete.Foreground = CType(Application.Current.Resources("BrushDanger"), Brush)
         btnDelete.SetResourceReference(Button.ForegroundProperty, "BrushDanger")
+        ' 配套资源目录不能单独删：删了目录，dll 还在，模组会报资源缺失
+        btnDelete.Visibility = If(m.HasCompanionDll, Visibility.Collapsed, Visibility.Visible)
         AddHandler btnDelete.Click, Sub(s As Object, e As RoutedEventArgs) DeleteMod(m)
         actions.Children.Add(btnDelete)
 
@@ -312,11 +323,19 @@ Public Class PageMod
             Dim keep As New List(Of ModInstallRef)()
             Dim changed As Boolean = False
             For Each r As ModInstallRef In refs
-                If r.Target.Length > 0 AndAlso Not Directory.Exists(r.Target) Then
-                    changed = True
+                Dim alive As Boolean = False
+                If ModInstalls.TargetIsPluginsRoot(r.Target) Then
+                    ' 平铺安装：Target 永远是 plugins 根，只能看它自己的文件还在不在
+                    For Each p As String In ModInstalls.OwnedPaths(r)
+                        If File.Exists(p) OrElse File.Exists(p & ".disabled") Then
+                            alive = True
+                            Exit For
+                        End If
+                    Next
                 Else
-                    keep.Add(r)
+                    alive = r.Target.Length > 0 AndAlso Directory.Exists(r.Target)
                 End If
+                If alive Then keep.Add(r) Else changed = True
             Next
             If changed Then
                 ModInstalls.Save(keep)
@@ -328,7 +347,11 @@ Public Class PageMod
 
     Private Function Describe(m As PluginInfo) As String
         If m.IsFolder Then
-            If m.IsEmptyFolder Then Return "文件夹 · 里面没有 dll，BepInEx 不会加载它"
+            If m.IsResourceFolder Then
+                Dim extra As String = If(m.HasCompanionDll, "，配合 " & m.CompanionDll & " 使用", "")
+                Return "资源目录 · " & m.FileCount & " 个文件" & extra & "（不是插件，不要单独禁用）"
+            End If
+            If m.IsEmptyFolder Then Return "空文件夹 · 里面一个文件都没有，可以删掉"
             Dim parts As New List(Of String)()
             If m.DllCount > 0 Then parts.Add("生效中 " & m.DllCount & " 个 dll")
             If m.DisabledDllCount > 0 Then parts.Add("已改名 " & m.DisabledDllCount & " 个")
@@ -384,11 +407,14 @@ Public Class PageMod
             MyMsg.Info(FormMain.Current, "先选游戏目录", "回到「主页」选择包含 CasualtiesUnknown.exe 的文件夹。")
             Return
         End If
+        ReloadDisplayNames()
         Dim mods As List(Of PluginInfo) = ModPlugins.Scan(ModMain.Game)
         Dim changed As Integer = 0
         Dim failed As Integer = 0
         For Each m As PluginInfo In mods
-            If m.Enabled = target Then Continue For
+            ' 资源目录不能改名，跳过
+            If m.IsResourceFolder Then Continue For
+            If m.RawEnabled = target Then Continue For
             Try
                 ModPlugins.SetEnabled(m, target)
                 changed += 1
@@ -633,7 +659,11 @@ Public Class PageMod
             If latest.Sha256.Length = 64 AndAlso Not ModCommunity.VerifyFileSha256(file, latest.Sha256) Then
                 Return "sha256 和索引不一致，已放弃本次更新"
             End If
-            ModUpdater.ApplyDllUpdate(ref_, file, latest.Name, dl.FileName)
+            Dim applied As UpdateApplyResult = ModUpdater.ApplyDllUpdate(ref_, file, latest.Name, dl.FileName)
+            ' 平铺安装：把这次更新写的 dll 补进台账，卸载时才认得出哪些文件属于它
+            If applied IsNot Nothing AndAlso ModInstalls.TargetIsPluginsRoot(ref_.Target) Then
+                ref_.Files = ModInstalls.AppendFiles(ref_.Files, applied.WrittenFiles)
+            End If
             ref_.Version = latest.Version
             ref_.Sha256 = latest.Sha256
             ref_.Name = latest.Name

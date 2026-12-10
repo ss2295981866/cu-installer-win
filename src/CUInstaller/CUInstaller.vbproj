@@ -180,6 +180,15 @@
     <Compile Include="Modules\ModPlugins.vb" />
     <Compile Include="Modules\ModLang.vb" />
     <Compile Include="Modules\ModSave.vb" />
+    <Compile Include="Modules\ModSaveMeta.vb" />
+    <Compile Include="Modules\ModGameText.vb" />
+    <Compile Include="Modules\ModGameIcon.vb" />
+    <Compile Include="Modules\ModSaveEdit.vb" />
+    <Compile Include="Modules\ModItemCaps.vb" />
+    <Compile Include="Modules\ModLimbNames.vb" />
+    <Compile Include="Modules\ModLayerNames.vb" />
+    <Compile Include="Modules\ModWearSlots.vb" />
+    <Compile Include="Modules\ModItemDefaults.vb" />
     <Compile Include="Modules\ModLog.vb" />
     <Compile Include="Modules\ModTheme.vb" />
     <Compile Include="Modules\ModNexus.vb" />
@@ -191,6 +200,11 @@
     <Compile Include="Modules\ModInstalls.vb" />
     <Compile Include="Modules\ModUpdates.vb" />
     <Compile Include="Modules\ModUpdater.vb" />
+    <Compile Include="Modules\ModSelfUpdate.vb" />
+    <Compile Include="Modules\ModDropUi.vb" />
+    <Compile Include="Modules\ModNexusGql.vb" />
+    <Compile Include="Modules\ModTrans.vb" />
+    <Compile Include="Modules\ModNexusWebSession.vb" />
     <Compile Include="Modules\ModArchive.vb" />
     <Compile Include="Modules\ModMain.vb" />
   </ItemGroup>
@@ -209,5 +223,119 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>
-  <Import Project="$(MSBuildToolsPath)\Microsoft.VisualBasic.targets" />
+<Import Project="$(MSBuildToolsPath)\Microsoft.VisualBasic.targets" />
+  <ItemGroup>
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.Web.WebView2.Core">
+      <HintPath>lib\Microsoft.Web.WebView2.Core.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="Microsoft.Web.WebView2.Wpf">
+      <HintPath>lib\Microsoft.Web.WebView2.Wpf.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="lib\WebView2Loader.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <!-- 物品贴图：从游戏 resources.assets 导出，WPF 资源形式内嵌 -->
+    <Resource Include="Resources\itemicons\*.png" />
+    <Resource Include="Resources\itemids.txt" />
+    <Resource Include="Resources\itemnames.tsv" />
+    <Resource Include="Resources\itemliquids.txt" />
+    <Resource Include="Resources\itemcaps.tsv" />
+    <Resource Include="Resources\liquidnames.tsv" />
+    <Resource Include="Resources\limbnames.tsv" />
+    <Resource Include="Resources\layernames.tsv" />
+    <Resource Include="Resources\itemdefaultliquids.tsv" />
+  </ItemGroup>
+  <ItemGroup>
+    <Page Include="WinNexusWeb.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Compile Include="WinNexusWeb.xaml.vb">
+      <DependentUpon>WinNexusWeb.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+    <Page Include="WinSaveDetail.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Compile Include="WinSaveDetail.xaml.vb">
+      <DependentUpon>WinSaveDetail.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+    <Page Include="WinLimbEdit.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Compile Include="WinLimbEdit.xaml.vb">
+      <DependentUpon>WinLimbEdit.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+    <Page Include="WinValueEdit.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Compile Include="WinValueEdit.xaml.vb">
+      <DependentUpon>WinValueEdit.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+    <Page Include="WinItemEdit.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Compile Include="WinItemEdit.xaml.vb">
+      <DependentUpon>WinItemEdit.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="System.Web.Extensions" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="SharpCompress">
+      <HintPath>lib\SharpCompress.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="System.Memory">
+      <HintPath>lib\System.Memory.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="System.Buffers">
+      <HintPath>lib\System.Buffers.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="System.Numerics.Vectors">
+      <HintPath>lib\System.Numerics.Vectors.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="System.Runtime.CompilerServices.Unsafe">
+      <HintPath>lib\System.Runtime.CompilerServices.Unsafe.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="System.Text.Encoding.CodePages">
+      <HintPath>lib\System.Text.Encoding.CodePages.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="App.config" />
+  </ItemGroup>
+  <ItemGroup>
+    <Page Include="Pages\PageDiag.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Compile Include="Pages\PageDiag.xaml.vb">
+      <DependentUpon>PageDiag.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Modules\ModInjectCheck.vb" />
+  </ItemGroup>
 </Project>

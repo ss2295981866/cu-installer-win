@@ -19,40 +19,15 @@
                 <Button x:Name="BtnSrcBanana" Style="{StaticResource BtnGhost}"
                         Content="GameBanana" Margin="8,0,0,0" Click="BtnSrcBanana_Click" />
                 <Button x:Name="BtnSrcNexus" Style="{StaticResource BtnGhost}"
-                        Content="Nexus Mods（需 Key）" Margin="8,0,0,0" Click="BtnSrcNexus_Click" />
+                        Content="Nexus Mods" Margin="8,0,0,0" Click="BtnSrcNexus_Click" />
                 <Button x:Name="BtnSubmit" Style="{StaticResource BtnGhost}" Content="投稿我的模组"
                         Margin="8,0,0,0" Visibility="Collapsed" Click="BtnSubmit_Click" />
             </StackPanel>
             <TextBlock Style="{StaticResource TxtSub}" Margin="0,6,0,0" FontSize="11"
-                       Text="收录情况：若白模组网（收录 80+ 个，谁都能投稿）· GameBanana 7 个 · Nexus 上百个（需要免费 API Key）。" />
+                       Text="收录情况：若白模组网（收录 80+ 个，谁都能投稿）· GameBanana 7 个 · Nexus 上百个（无需 Key 也能浏览）。" />
         </StackPanel>
 
         <!-- Nexus Key（只在选 Nexus 时出现） -->
-        <c:MyCard x:Name="CardKey" Grid.Row="1" Margin="0,0,0,10" Padding="14" Visibility="Collapsed">
-            <StackPanel>
-                <TextBlock Text="Nexus Mods 账号" Style="{StaticResource TxtH2}" />
-                <TextBlock x:Name="LabKeyState" Style="{StaticResource TxtSub}" Margin="0,4,0,0" />
-                <Grid Margin="0,8,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <PasswordBox x:Name="TxtKey" Grid.Column="0" Height="30" VerticalContentAlignment="Center"
-                                 Padding="8,0" FontFamily="{DynamicResource FontMain}" />
-                    <Button x:Name="BtnSaveKey" Grid.Column="1" Style="{StaticResource BtnNormal}"
-                            Content="保存并连接" Margin="8,0,0,0" Click="BtnSaveKey_Click" />
-                    <Button x:Name="BtnClearKey" Grid.Column="2" Style="{StaticResource BtnGhost}"
-                            Content="清除" Click="BtnClearKey_Click" />
-                    <Button x:Name="BtnGetKey" Grid.Column="3" Style="{StaticResource BtnGhost}"
-                            Content="怎么获取 Key" Click="BtnGetKey_Click" />
-                </Grid>
-                <TextBlock Style="{StaticResource TxtSub}" Margin="0,8,0,0" TextWrapping="Wrap"
-                           Text="Key 只存在本机（DPAPI 加密），不会上传。注意：Nexus 免费账号不能用 API 直连下载（官方限制），工具会帮你打开网页；Premium 账号才能一键下载安装。想免账号直连下载，用左边的 GameBanana。" />
-            </StackPanel>
-        </c:MyCard>
-
         <!-- 工具栏 -->
         <Grid Grid.Row="2" Margin="0,0,0,8">
             <Grid.ColumnDefinitions>

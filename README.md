@@ -1,6 +1,6 @@
 # CU Installer（未知伤亡管理器）· Windows 版
 
-> **下载**：[Releases · 最新版](https://github.com/ss2295981866/cu-installer-win/releases/latest)（当前 v1.0）
+> **下载**：[Releases · 最新版](https://github.com/ss2295981866/cu-installer-win/releases/latest)（当前 v1.4）
 > **模组索引**：[rblh.cn/cu/mods.json](https://rblh.cn/cu/mods.json)　·　**运行 Wiki**：[wiki.rblh.cn](https://wiki.rblh.cn/)
 
 《Casualties Unknown》的 Windows 安装与模组管理工具：选目录 → 一键装 BepInEx → 在线找模组 → 开玩。
@@ -32,7 +32,10 @@
 - 只连功能相关域名：rblh.cn（社区索引）、gamebanana.com、github.com 及其下载域名、gh-proxy.com/ghfast.top（镜像）、nexusmods.com（仅当你自己填了 API Key）
 - 日志是本地纯文本，可能含你的用户名/路径，外发前自己看一眼
 
+| **注入检查** | 新增「注入检查」页 + 「注入记录」插件：游戏启动自动记录所有被 BepInEx 加载的模组，写进 `BepInEx\InjectReport.txt`，一眼看出模组有没有生效 |
+
 ## 已知问题
+- **别放在网络盘/映射盘运行**：Windows 会把这类位置的进程当成「来自网络」，导致装模组时写入被拒绝（访问被拒绝）。请放到本地磁盘
 
 1. **未做代码签名**，首次运行 SmartScreen 会提示「未知发布者」→「更多信息」→「仍要运行」；个别杀软可能误报，见 [docs/误报说明.md](docs/误报说明.md)
 2. 管理员运行时从资源管理器**拖文件可能被系统拦截**（Windows 完整性级别限制）→ 用「导入模组」
@@ -53,7 +56,10 @@
 
 | 文档 | 用途 |
 |---|---|
-| [RELEASE-NOTES-1.0.md](RELEASE-NOTES-1.0.md) | 对外发布说明（功能 / 系统要求 / 已知问题 / 卸载） |
+| [RELEASE-NOTES-1.5.md](RELEASE-NOTES-1.5.md) | 1.5 发布说明（存档可视化与修改、空洞清除、单档备份） |
+| [RELEASE-NOTES-1.4.md](RELEASE-NOTES-1.4.md) | 1.4 发布说明（安装逻辑重写、注入检查、Nexus 网页下载修复） |
+| [RELEASE-NOTES-1.3.md](RELEASE-NOTES-1.3.md) | 1.3 发布说明（Nexus 免 Key、翻译、安装布局） |
+| [RELEASE-NOTES-1.2.md](RELEASE-NOTES-1.2.md) | 对外发布说明（功能 / 系统要求 / 已知问题 / 卸载） |
 | [docs/发布检查清单.md](docs/发布检查清单.md) | 公开发布前的逐项核对 |
 | [docs/隐私与联网说明.md](docs/隐私与联网说明.md) | 写了哪些目录、连哪些域名 |
 | [docs/download.html](docs/download.html) | 可直接放到站点的静态下载页 |
@@ -95,7 +101,7 @@
 | 运行日志 | 解析 `LogOutput.log`、中文翻译、合并连续重复、只看错误/折叠缺翻译、原文↔翻译、导出 |
 | 设置 | 浅色/深色/跟随系统、目录一览、NOTICE 与第三方许可证、清空设置 |
 
-## 在线模组（v1.2：四个来源）
+## 在线模组（v1.4：四个来源，Nexus 免 Key、支持模组翻译）
 
 | 来源 | 需要账号 | 说明 |
 |---|---|---|
@@ -127,7 +133,9 @@
 自动安装会判断两种打包方式：
 
 - 包里自带 `BepInEx\` 结构 → 按游戏根目录铺开（只取 `BepInEx` 与 `Lang` 相关文件）
-- 包里只有 dll → 收进 `BepInEx\plugins\<模组名>\`，可以整体禁用/删除，不会污染 plugins 根目录
+- **每个模组一个文件夹**：装进 `BepInEx\plugins\<模组名>\`，dll、贴图、音效、配置都在里面，禁用/删除干净
+- 自带 BepInEx 结构的包按游戏根目录铺开，但**不会覆盖 BepInEx 核心**（核心由本程序统一管理）
+- zip / 7z / rar 都能解（内置 SharpCompress），说明文档与资源不会丢
 
 `.zip` 直接解；`.7z` / `.rar` 会尝试调用系统自带 `tar.exe`（Win10 1803+ 的 bsdtar），解不开会明确告诉你下载到哪了、怎么手动装。
 下载路径做了 zip-slip 防护（`../` 之类的越界条目直接拒绝）。

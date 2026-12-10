@@ -23,6 +23,52 @@ Public Module ModSave
     Public Const SlotsEntryPrefix As String = "slots/"
     Public Const SaveSvEntry As String = "save.sv"
 
+
+    ''' <summary>
+    ''' 备份单个存档（含它的 .meta 和 sidecar .json）。
+    ''' 输出到 backups\save-<文件名>-<时间>\，返回备份目录；失败抛异常。
+    ''' </summary>
+    Public Function BackupOneSave(info As SaveSlotInfo, Optional note As String = "") As String
+        If info Is Nothing OrElse Not File.Exists(info.FilePath) Then
+            Throw New FileNotFoundException("存档文件不存在：" & If(info Is Nothing, "", info.FilePath))
+        End If
+        Dim stamp As String = DateTime.Now.ToString("yyyyMMdd_HHmmss")
+        Dim baseName As String = "save-" & Path.GetFileNameWithoutExtension(info.FileName) & "-" & stamp
+        Dim dir As String = Path.Combine(ModBase.BackupDir(), baseName)
+        Dim n As Integer = 1
+        While Directory.Exists(dir)
+            dir = Path.Combine(ModBase.BackupDir(), baseName & "_" & n)
+            n += 1
+        End While
+        Directory.CreateDirectory(dir)
+
+        ' 主文件
+        Dim target As String = Path.Combine(dir, Path.GetFileName(info.FilePath))
+        File.Copy(info.FilePath, target, False)
+        Dim bytes As Long = New FileInfo(target).Length
+
+        ' 伴随文件：.sv.meta / .sv.json（有就一起备，恢复时用得上）
+        For Each suffix As String In New String() {".meta", ".json"}
+            Dim side As String = info.FilePath & suffix
+            If File.Exists(side) Then
+                File.Copy(side, Path.Combine(dir, Path.GetFileName(side)), False)
+                bytes += New FileInfo(side).Length
+            End If
+        Next
+
+        ' 说明文件
+        Dim sb As New StringBuilder()
+        sb.AppendLine("来源：" & info.FilePath)
+        sb.AppendLine("备份于：" & DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"))
+        sb.AppendLine("大小：" & bytes & " 字节")
+        If info.LocationName.Length > 0 Then sb.AppendLine("地点：" & info.LocationName)
+        If info.BiomeIndex >= 0 Then sb.AppendLine("群系：" & info.BiomeIndex)
+        If info.SeedInput.Length > 0 Then sb.AppendLine("种子：" & info.SeedInput)
+        If note.Length > 0 Then sb.AppendLine("备注：" & note)
+        File.WriteAllText(Path.Combine(dir, "info.txt"), sb.ToString(), New UTF8Encoding(False))
+        Return dir
+    End Function
+
     Public Function ScanBackups() As List(Of SaveBackup)
         Dim list As New List(Of SaveBackup)()
         Dim dir As String = ModBase.BackupDir()

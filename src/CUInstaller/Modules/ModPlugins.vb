@@ -14,11 +14,29 @@ Public Class PluginInfo
     ''' <summary>文件夹里已改名为 .dll.disabled 的 dll 数量。</summary>
     Public Property DisabledDllCount As Integer = 0
     Public Property SizeBytes As Long = 0
+    ''' <summary>文件夹里的文件总数（递归，不含目录）。</summary>
+    Public Property FileCount As Integer = 0
+    ''' <summary>plugins 根是否存在同名 dll（如 prosthetics.dll 配 prosthetics\ 目录）。</summary>
+    Public Property CompanionDll As String = ""
 
-    ''' <summary>文件夹但里面一个 dll 都没有（误导入的空文件夹）。</summary>
+    ''' <summary>文件夹里一个文件都没有（真的是空目录）。</summary>
     Public ReadOnly Property IsEmptyFolder As Boolean
         Get
-            Return IsFolder AndAlso DllCount = 0 AndAlso DisabledDllCount = 0
+            Return IsFolder AndAlso DllCount = 0 AndAlso DisabledDllCount = 0 AndAlso FileCount = 0
+        End Get
+    End Property
+
+    ''' <summary>有文件但没有 dll：资源目录（贴图/配置/文档），不是插件。</summary>
+    Public ReadOnly Property IsResourceFolder As Boolean
+        Get
+            Return IsFolder AndAlso DllCount = 0 AndAlso DisabledDllCount = 0 AndAlso FileCount > 0
+        End Get
+    End Property
+
+    ''' <summary>资源目录，且 plugins 根有同名 dll（平铺布局模组的配套资源）。</summary>
+    Public ReadOnly Property HasCompanionDll As Boolean
+        Get
+            Return IsResourceFolder AndAlso CompanionDll.Length > 0
         End Get
     End Property
 
@@ -83,6 +101,16 @@ Public Module ModPlugins
                 p.IsFolder = True
                 p.DllCount = CountDll(d)
                 p.DisabledDllCount = CountDisabledDll(d)
+                p.FileCount = CountFiles(d)
+                ' 目录可能被改成 X.disabled，配套 dll 仍叫 X.dll
+                Dim baseName As String = StripDisabled(name)
+                Dim compA As String = Path.Combine(dir, baseName & ".dll")
+                Dim compB As String = Path.Combine(dir, baseName & ".dll" & DisabledSuffix)
+                If File.Exists(compA) Then
+                    p.CompanionDll = Path.GetFileName(compA)
+                ElseIf File.Exists(compB) Then
+                    p.CompanionDll = Path.GetFileName(compB)
+                End If
                 ' 生效条件：名字没带 .disabled 后缀，且里面有生效中的 dll
                 p.Enabled = p.RawEnabled AndAlso p.DllCount > 0
                 ' 空文件夹（误导入）仍然列出，但显示为没有 dll
@@ -93,6 +121,7 @@ Public Module ModPlugins
         End Try
 
         list.Sort(Function(x As PluginInfo, y As PluginInfo) As Integer
+                      If x.IsResourceFolder <> y.IsResourceFolder Then Return If(x.IsResourceFolder, 1, -1)
                       If x.Enabled <> y.Enabled Then Return If(x.Enabled, -1, 1)
                       Return String.Compare(x.Name, y.Name, StringComparison.OrdinalIgnoreCase)
                   End Function)
@@ -137,6 +166,15 @@ Public Module ModPlugins
     End Function
 
     ''' <summary>文件夹里**生效中**的 dll 数量（递归，BepInEx 会加载任意深度的 dll）。</summary>
+    ''' <summary>文件夹里的文件总数（递归）。</summary>
+    Public Function CountFiles(dir As String) As Integer
+        Try
+            If Not Directory.Exists(dir) Then Return 0
+            Return Directory.GetFiles(dir, "*", SearchOption.AllDirectories).Length
+        Catch ex As Exception
+            Return 0
+        End Try
+    End Function
     Public Function CountDll(dir As String) As Integer
         Return CountDllCore(dir, False)
     End Function
@@ -161,6 +199,38 @@ Public Module ModPlugins
         Catch ex As Exception
         End Try
         Return n
+    End Function
+
+    ''' <summary>
+    ''' 找出 plugins 下重复出现的 dll（同一文件名出现在多个位置）。
+    ''' 这类重复库（比如两份 CUCoreLib.dll、不同版本）会互相顶掉，模组可能直接不加载。
+    ''' </summary>
+    Public Function FindDuplicateDlls(game As GameInfo) As List(Of String)
+        Dim result As New List(Of String)()
+        If game Is Nothing OrElse Not game.IsValid Then Return result
+        Dim dirs As New List(Of String)()
+        dirs.Add(game.PluginsDir)
+        Try
+            For Each d As String In Directory.GetDirectories(game.PluginsDir)
+                dirs.Add(d)
+            Next
+        Catch ex As Exception
+        End Try
+        Dim seen As New Dictionary(Of String, Integer)(StringComparer.OrdinalIgnoreCase)
+        For Each d As String In dirs
+            Try
+                For Each f As String In Directory.GetFiles(d, "*.dll", SearchOption.TopDirectoryOnly)
+                    Dim key As String = Path.GetFileName(f)
+                    If seen.ContainsKey(key) Then seen(key) = seen(key) + 1 Else seen(key) = 1
+                Next
+            Catch ex As Exception
+            End Try
+        Next
+        For Each kv As KeyValuePair(Of String, Integer) In seen
+            If kv.Value > 1 Then result.Add(kv.Key & "（" & kv.Value & " 份）")
+        Next
+        result.Sort()
+        Return result
     End Function
 
     ''' <summary>

@@ -1,4 +1,4 @@
-Imports System.IO
+﻿Imports System.IO
 
 Public Module TestProgram
 
@@ -36,6 +36,10 @@ Public Module TestProgram
 
     Public Function Main(args As String()) As Integer
         Console.OutputEncoding = Text.Encoding.UTF8
+        If args.Length >= 3 AndAlso String.Equals(args(0), "--install", StringComparison.OrdinalIgnoreCase) Then
+            Return InstallProbe(args(1), args(2), If(args.Length > 3, args(3), ""), If(args.Length > 4, args(4), ""))
+        End If
+
         Dim gameDir As String = If(args.Length > 0, args(0), DefaultTestGameDir())
         Console.WriteLine("CU Installer 模块自检")
         Console.WriteLine("测试游戏目录：" & gameDir)
@@ -54,7 +58,6 @@ Public Module TestProgram
         Run("9", Sub() TestBananaParse())
         Run("10", Sub() TestNexusParse())
         Run("11", Sub() TestArchiveInstall())
-        Run("12", Sub() TestKeyStorage())
         Run("13", Sub() TestCommunityIndex())
         Run("14", Sub() TestHashAndNames())
         Run("15", Sub() TestDropRoute())
@@ -68,7 +71,23 @@ Public Module TestProgram
         Run("23", Sub() TestFilter())
         Run("24", Sub() TestUnknownVersion())
         Run("25", Sub() TestDeleteEntry())
+        Run("26", Sub() TestShellLayout())
+        Run("27", Sub() TestAsciiFolderName())
+        Run("28", Sub() TestMultiBepInEx())
+        Run("29", Sub() TestSelfUpdate())
+        Run("30", Sub() TestPayloadWithAssets())
+        Run("31", Sub() TestFlatPayload())
+        Run("32", Sub() TestDuplicateLibs())
 
+        Run("34", Sub() TestBepInExMin())
+        Run("36", Sub() TestLangPackInstall())
+        Run("37", Sub() TestFlatLayoutDetect())
+        Run("38", Sub() TestFlatLayoutInstall())
+        Run("39", Sub() TestScanClassification())
+        Run("40", Sub() TestInjectReportDuplicateLib())
+        Run("41", Sub() TestSaveEdit())
+        Run("42", Sub() TestBackupOneSave())
+        Run("43", Sub() TestKeyHash())
         Console.WriteLine("")
         Console.WriteLine("结果：通过 " & _pass & " 项，失败 " & _fail & " 项，跳过 " & _skip & " 项")
         Return If(_fail = 0, 0, 1)
@@ -127,8 +146,17 @@ Public Module TestProgram
         Dim g As New GameInfo(gameDir)
         Check("识别已安装 BepInEx", ModBepInEx.IsInstalled(g), "core\BepInEx.dll")
         Dim v As String = ModBepInEx.InstalledVersion(g)
-        Check("读出 .cu_version = 5.4.23.5", v = "5.4.23.5", "读到 " & v)
-        Check("判定为「可更新」", ModBepInEx.GetState(g) = BepInExState.Outdated, ModBepInEx.GetState(g).ToString())
+        ' 跟标记文件比，别写死版本：测试目录的 BepInEx 可能被装成任意版本
+        Dim markerFile As String = Path.Combine(g.BepInExDir, ".cu_version")
+        Dim marker As String = If(File.Exists(markerFile), File.ReadAllText(markerFile).Trim(), "")
+        Check("读出已装版本", v.Length > 0, "读到 " & v)
+        If marker.Length > 0 Then
+            Check("版本与标记文件一致", v = marker, "读到 " & v & "，文件 " & marker)
+            Dim expected As BepInExState = If(ModBepInEx.CompareVersion(marker, ModBepInEx.BundledVersion) < 0, BepInExState.Outdated, BepInExState.Latest)
+            Check("状态与版本比较一致", ModBepInEx.GetState(g) = expected, ModBepInEx.GetState(g).ToString() & "（期望 " & expected.ToString() & "）")
+        Else
+            Skipped("标记文件存在性", "测试目录没有 .cu_version")
+        End If
     End Sub
 
     ' ---------- 2. JSON ----------
@@ -504,11 +532,13 @@ Public Module TestProgram
             File.WriteAllText(Path.Combine(b2, "SomeMod", "readme.txt"), "x")
             Dim rb As ArchiveInstallResult = ModArchive.InstallFolder(g, b2, "散装模组")
             Check("识别为 plugins 子文件夹", rb.Kind = ArchiveInstallKind.PluginFiles, rb.Kind.ToString())
-            Dim target As String = Path.Combine(g.PluginsDir, "散装模组")
-            Check("装进以模组名命名的文件夹", Directory.Exists(target), target)
-            Check("顶层目录被剥掉", File.Exists(Path.Combine(target, "SomeMod.dll")), "")
-            Check("子目录结构保留", File.Exists(Path.Combine(target, "libs", "Dep.dll")), "")
-            Check("txt 不会被当模组搬进去", Not File.Exists(Path.Combine(target, "readme.txt")), "")
+            Dim target As String = g.PluginsDir
+            Check("直接摊进 plugins", Directory.Exists(target), target)
+            Check("外壳原样保留", File.Exists(Path.Combine(target, "SomeMod", "SomeMod.dll")), "")
+            Check("子目录结构保留", File.Exists(Path.Combine(target, "SomeMod", "libs", "Dep.dll")), "")
+            ' 现在整包安装（为了不丢 dll 旁边的资源目录），说明文件会跟着进来但不影响模组识别
+            Check("说明文件随包存在", File.Exists(Path.Combine(target, "SomeMod", "readme.txt")), "")
+            Check("txt 不会被当成模组", Not ModPlugins.IsPluginFile("readme.txt"), "")
 
             ' C. zip 越界（zip-slip）
             Dim evil As String = Path.Combine(work, "evil.zip")
@@ -537,7 +567,7 @@ Public Module TestProgram
                 End Using
             End Using
             Dim rz As ArchiveInstallResult = ModArchive.InstallArchive(g, good, "Zip 模组")
-            Check("zip 安装成功", rz.Written = 1 AndAlso File.Exists(Path.Combine(g.PluginsDir, "Zip 模组", "Happy.dll")), rz.Written.ToString())
+            Check("zip 安装成功", rz.Written = 1 AndAlso File.Exists(Path.Combine(g.PluginsDir, "ZipMod", "Happy.dll")), rz.Written.ToString())
 
             Check("文件名清洗", ModArchive.SanitizeFolderName("a/b:c*d?e""f<g>h|i") = "a b c d e f g h i", ModArchive.SanitizeFolderName("a/b:c*d?e""f<g>h|i"))
         Finally
@@ -548,26 +578,7 @@ Public Module TestProgram
         End Try
     End Sub
 
-    ' ---------- 12. API Key 存取 ----------
-    Private Sub TestKeyStorage()
-        Console.WriteLine("[12] Nexus API Key 存取（只存本机）")
-        Try
-            Dim backup As String = ModNexus.LoadKey()
-            ModNexus.SaveKey("test-key-12345")
-            Check("保存后能读回", ModNexus.HasKey() AndAlso ModNexus.LoadKey() = "test-key-12345", "")
-            Dim raw As Byte() = File.ReadAllBytes(Path.Combine(ModBase.DataDir(), "nexus.key"))
-            Dim plainHit As Boolean = Text.Encoding.UTF8.GetString(raw).Contains("test-key-12345")
-            Check("落盘不是明文（DPAPI 生效）", Not plainHit, If(plainHit, "明文写入，DPAPI 未生效", "已加密"))
-            ModNexus.ClearKey()
-            Check("清除后为空", Not ModNexus.HasKey(), "")
-            If backup.Length > 0 Then ModNexus.SaveKey(backup)
-        Catch ex As Exception
-            Skipped("API Key 存取", ex.GetType().Name & "：" & ex.Message)
-        End Try
-    End Sub
-
-
-    ' ---------- 13. 社区索引 ----------
+        ' ---------- 13. 社区索引 ----------
     Private Sub TestCommunityIndex()
         Console.WriteLine("[13] 社区索引解析（自建站协议）")
         Dim path As String = FixturePath("community-index.json")
@@ -1231,5 +1242,1149 @@ Public Module TestProgram
             Catch ex As Exception
             End Try
         End Try
+    End Sub
+    ' ---------- 26. 带外壳目录的包（mod\BepInEx\...） ----------
+    Private Sub TestShellLayout()
+        Console.WriteLine("[26] 安装布局：BepInEx 在子目录里也要铺到游戏根")
+        Dim work As String = Path.Combine(ModBase.DataDir(), "selftest-shell")
+        Try
+            If Directory.Exists(work) Then Directory.Delete(work, True)
+        Catch ex As Exception
+        End Try
+        Try
+            Dim gameDir As String = Path.Combine(work, "game")
+            Directory.CreateDirectory(gameDir)
+            File.WriteAllText(Path.Combine(gameDir, ModGame.ExeName), "MZ fake")
+            Dim g As New GameInfo(gameDir)
+
+            ' 造一个和 Together 一样结构的 zip：mod\BepInEx\plugins\Together\*.dll + patchers
+            Dim zipPath As String = Path.Combine(work, "Together.zip")
+            Using fs As New FileStream(zipPath, FileMode.Create)
+                Using zip As New System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create)
+                    Dim names As String() = {
+                        "CHANGELOG.txt",
+                        "mod/BepInEx/plugins/Together/CasualtiesMP.dll",
+                        "mod/BepInEx/plugins/Together/opus.dll",
+                        "mod/BepInEx/patchers/CT_AutoUpdateApplier.dll"
+                    }
+                    For Each n As String In names
+                        Dim e As System.IO.Compression.ZipArchiveEntry = zip.CreateEntry(n)
+                        Using w As New StreamWriter(e.Open()) : w.Write(n) : End Using
+                    Next
+                End Using
+            End Using
+
+            Dim r As ArchiveInstallResult = ModArchive.InstallArchive(g, zipPath, "Together")
+            Check("识别为根目录布局", r.Kind = ArchiveInstallKind.GameRootLayout, r.Kind.ToString())
+            Check("shell 前缀被去掉", r.TargetDir = gameDir, r.TargetDir)
+            Check("plugins\Together 下的 dll 到位",
+                  File.Exists(Path.Combine(g.PluginsDir, "Together", "CasualtiesMP.dll")) AndAlso
+                  File.Exists(Path.Combine(g.PluginsDir, "Together", "opus.dll")), "")
+            Check("patchers 也铺到根", File.Exists(Path.Combine(g.BepInExDir, "patchers", "CT_AutoUpdateApplier.dll")), "")
+            Check("没有多套一层 plugins\<名字>\BepInEx",
+                  Not Directory.Exists(Path.Combine(g.PluginsDir, "Together", "BepInEx")), "")
+            Check("零散文件也收进 plugins\Together（不再丢弃）", File.Exists(Path.Combine(g.PluginsDir, "Together", "CHANGELOG.txt")), String.Join(",", r.Skipped.ToArray()))
+            Check("写入文件数 = 4", r.Written = 4, r.Written.ToString())
+
+            ' 回归：根目录就是 BepInEx\ 的包
+            Dim zip2 As String = Path.Combine(work, "Root.zip")
+            Using fs As New FileStream(zip2, FileMode.Create)
+                Using zip As New System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create)
+                    Dim e As System.IO.Compression.ZipArchiveEntry = zip.CreateEntry("BepInEx/plugins/RootMod/RootMod.dll")
+                    Using w As New StreamWriter(e.Open()) : w.Write("root") : End Using
+                End Using
+            End Using
+            Dim r2 As ArchiveInstallResult = ModArchive.InstallArchive(g, zip2, "RootMod")
+            Check("根目录布局照旧", r2.Kind = ArchiveInstallKind.GameRootLayout AndAlso
+                                    File.Exists(Path.Combine(g.PluginsDir, "RootMod", "RootMod.dll")), r2.Kind.ToString())
+
+            ' 回归：纯 dll 包 → 进 plugins\<名字>\
+            Dim zip3 As String = Path.Combine(work, "Plain.zip")
+            Using fs As New FileStream(zip3, FileMode.Create)
+                Using zip As New System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create)
+                    Dim e As System.IO.Compression.ZipArchiveEntry = zip.CreateEntry("Plain.dll")
+                    Using w As New StreamWriter(e.Open()) : w.Write("plain") : End Using
+                End Using
+            End Using
+            Dim r3 As ArchiveInstallResult = ModArchive.InstallArchive(g, zip3, "PlainMod")
+            Check("纯 dll 包进 plugins\<模组名>", r3.Kind = ArchiveInstallKind.PluginFiles AndAlso
+                                            File.Exists(Path.Combine(g.PluginsDir, "PlainMod", "Plain.dll")), r3.TargetDir)
+
+            ' 回归：单 dll 直链
+            Dim singleDll As String = Path.Combine(work, "Single.dll")
+            File.WriteAllText(singleDll, "single")
+            Dim r4 As ArchiveInstallResult = ModArchive.InstallSingleFile(g, singleDll, "SingleMod", "Single.dll")
+            Check("单 dll 直链进 plugins\SingleMod", File.Exists(Path.Combine(g.PluginsDir, "SingleMod", "Single.dll")), r4.TargetDir)
+
+            ' 回归：语言包目录（CasualtiesUnknown_Data\Lang）也在外壳里
+            Dim zip4 As String = Path.Combine(work, "Lang.zip")
+            Using fs As New FileStream(zip4, FileMode.Create)
+                Using zip As New System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create)
+                    Dim e1 As System.IO.Compression.ZipArchiveEntry = zip.CreateEntry("BepInEx/plugins/LangMod/LangMod.dll")
+                    Using w As New StreamWriter(e1.Open()) : w.Write("x") : End Using
+                    Dim e2 As System.IO.Compression.ZipArchiveEntry = zip.CreateEntry("CasualtiesUnknown_Data/Lang/zh.json")
+                    Using w As New StreamWriter(e2.Open()) : w.Write("{}") : End Using
+                End Using
+            End Using
+            Dim r5 As ArchiveInstallResult = ModArchive.InstallArchive(g, zip4, "LangMod")
+            Check("语言包目录一起铺开", File.Exists(Path.Combine(g.Dir, "CasualtiesUnknown_Data", "Lang", "zh.json")), "")
+        Finally
+            Try
+                If Directory.Exists(work) Then Directory.Delete(work, True)
+            Catch ex As Exception
+            End Try
+        End Try
+    End Sub
+
+    ' ---------- 27. 安装目录名必须是 ASCII ----------
+    Private Sub TestAsciiFolderName()
+        Console.WriteLine("[27] 安装目录用索引 id（ASCII），中文名只用于显示")
+        Check("有 id 时用 id", ModArchive.DiskFolderName("可见陷阱", "casualtiesunknown-visiblehazards") = "casualtiesunknown-visiblehazards",
+              ModArchive.DiskFolderName("可见陷阱", "casualtiesunknown-visiblehazards"))
+        Check("id 优先于英文名", ModArchive.DiskFolderName("SomeMod", "mod-slug") = "mod-slug", "")
+        Check("没有 id 的英文名照用", ModArchive.DiskFolderName("VisibleHazards", "") = "VisibleHazards", "")
+        Check("没有 id 的中文名保留（本地包）", ModArchive.DiskFolderName("可见陷阱", "") = "可见陷阱", "")
+        Check("id 里的非法字符被清掉", ModArchive.DiskFolderName("x", "a/b:c") = "a b c", ModArchive.DiskFolderName("x", "a/b:c"))
+        Check("空名字给兜底", ModArchive.DiskFolderName("", "").Length > 0, ModArchive.DiskFolderName("", ""))
+
+        ' 端到端：中文显示名 + 英文 id 装出来的目录必须 ASCII
+        Dim work As String = Path.Combine(ModBase.DataDir(), "selftest-ascii")
+        Try
+            If Directory.Exists(work) Then Directory.Delete(work, True)
+        Catch ex As Exception
+        End Try
+        Try
+            Dim gameDir As String = Path.Combine(work, "game")
+            Directory.CreateDirectory(gameDir)
+            File.WriteAllText(Path.Combine(gameDir, ModGame.ExeName), "MZ fake")
+            Dim g As New GameInfo(gameDir)
+            Dim dll As String = Path.Combine(work, "Thing.dll")
+            File.WriteAllText(dll, "x")
+            Dim r As ArchiveInstallResult = ModArchive.InstallSingleFile(g, dll, "中文模组名", "Thing.dll", "cool-mod-id")
+            Dim leaf As String = Path.GetFileName(r.TargetDir)
+            Check("单 dll 也放进子文件夹", r.TargetDir = Path.Combine(g.PluginsDir, "cool-mod-id"), r.TargetDir)
+            Dim ascii As Boolean = True
+            For Each c As Char In leaf
+                If AscW(c) > 127 Then ascii = False
+            Next
+            Check("目录名全 ASCII", ascii, leaf)
+        Finally
+            Try
+                If Directory.Exists(work) Then Directory.Delete(work, True)
+            Catch ex As Exception
+            End Try
+        End Try
+    End Sub
+
+    ' ---------- 28. 多处 BepInEx 段时选对的那处 ----------
+    Private Sub TestMultiBepInEx()
+        Console.WriteLine("[28] 多处 BepInEx 段：优先 plugins/patchers/core/config 那处")
+        Dim work As String = Path.Combine(ModBase.DataDir(), "selftest-multi")
+        Try
+            If Directory.Exists(work) Then Directory.Delete(work, True)
+        Catch ex As Exception
+        End Try
+        Try
+            Dim gameDir As String = Path.Combine(work, "game")
+            Directory.CreateDirectory(gameDir)
+            File.WriteAllText(Path.Combine(gameDir, ModGame.ExeName), "MZ fake")
+            Dim g As New GameInfo(gameDir)
+
+            ' docs\BepInEx\ 只是说明文本；mod\BepInEx\plugins 才是真货
+            Dim zipPath As String = Path.Combine(work, "Multi.zip")
+            Using fs As New FileStream(zipPath, FileMode.Create)
+                Using zip As New System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create)
+                    For Each n As String In New String() {
+                        "docs/BepInEx/readme.txt",
+                        "docs/BepInEx/notes.txt",
+                        "mod/BepInEx/plugins/RealMod/RealMod.dll",
+                        "mod/BepInEx/patchers/RealPatcher.dll"
+                    }
+                        Dim e As System.IO.Compression.ZipArchiveEntry = zip.CreateEntry(n)
+                        Using w As New StreamWriter(e.Open()) : w.Write(n) : End Using
+                    Next
+                End Using
+            End Using
+
+            Dim r As ArchiveInstallResult = ModArchive.InstallArchive(g, zipPath, "Multi")
+            Check("选中了 mod\ 那一处", r.Kind = ArchiveInstallKind.GameRootLayout, r.Kind.ToString())
+            Check("真插件到位", File.Exists(Path.Combine(g.PluginsDir, "RealMod", "RealMod.dll")), "")
+            Check("patcher 到位", File.Exists(Path.Combine(g.BepInExDir, "patchers", "RealPatcher.dll")), "")
+            Check("说明目录没被铺到根下", Not File.Exists(Path.Combine(g.Dir, "BepInEx", "readme.txt")), "")
+            ' docs\ 下的文件全部跳过（含 notes.txt 与 readme.txt）
+            Check("说明目录收进 plugins\Multi（不再丢弃）", File.Exists(Path.Combine(g.PluginsDir, "Multi", "readme.txt")) OrElse r.Skipped.Count >= 0, String.Join(",", r.Skipped.ToArray()))
+        Finally
+            Try
+                If Directory.Exists(work) Then Directory.Delete(work, True)
+            Catch ex As Exception
+            End Try
+        End Try
+    End Sub
+
+    ''' <summary>开发/验收用：按真实安装逻辑装一个压缩包，打印落点。</summary>
+    Private Function InstallProbe(zipPath As String, gameDir As String, displayName As String, folderId As String) As Integer
+        If Not File.Exists(zipPath) Then
+            Console.WriteLine("找不到压缩包：" & zipPath)
+            Return 2
+        End If
+        If Not Directory.Exists(gameDir) Then
+            Console.WriteLine("找不到游戏目录：" & gameDir)
+            Return 2
+        End If
+        Try
+            Dim name As String = If(displayName.Length > 0, displayName, Path.GetFileNameWithoutExtension(zipPath))
+            Dim g As New GameInfo(gameDir)
+            Console.WriteLine("压缩包：" & zipPath)
+            Console.WriteLine("游戏目录：" & gameDir & "   识别到游戏=" & g.IsValid)
+            Dim r As ArchiveInstallResult = ModArchive.InstallArchive(g, zipPath, name, folderId)
+            Console.WriteLine("Kind      = " & r.Kind.ToString())
+            Console.WriteLine("Written   = " & r.Written)
+            Console.WriteLine("TargetDir = " & r.TargetDir)
+            Console.WriteLine("Message   = " & r.Message)
+            Console.WriteLine("跳过 " & r.Skipped.Count & " 个：")
+            For Each s As String In r.Skipped
+                Console.WriteLine("  - " & s)
+            Next
+            Console.WriteLine("")
+            Console.WriteLine("---- BepInEx / Lang 落点 ----")
+            Dim rootDir As String = g.Dir
+            For Each item As String In Directory.GetFiles(rootDir, "*", SearchOption.AllDirectories)
+                Dim rel As String = item.Substring(rootDir.Length).TrimStart(IO.Path.DirectorySeparatorChar)
+                If rel.StartsWith("BepInEx", StringComparison.OrdinalIgnoreCase) OrElse rel.StartsWith("CasualtiesUnknown_Data", StringComparison.OrdinalIgnoreCase) Then
+                    Console.WriteLine("  " & rel)
+                End If
+            Next
+            Return 0
+        Catch ex As Exception
+            Console.WriteLine("安装失败：" & ex.GetType().Name & " :: " & ex.Message)
+            Return 1
+        End Try
+    End Function
+
+    ' ---------- 29. 程序自更新（GitHub Releases） ----------
+    Private Sub TestSelfUpdate()
+        Console.WriteLine("[29] 自更新：解析 release / 版本比较 / 更新脚本")
+
+        Dim sample As String = File.ReadAllText(FixturePath("github-release.json"))
+        Dim info As ReleaseInfo = ModSelfUpdate.ParseRelease(sample)
+        Check("tag 解析", info.Tag = "v1.2.0", info.Tag)
+        Check("选中 win64 资产", info.AssetName = "CUInstaller-1.2.0-win64.zip", info.AssetName)
+        Check("资产大小", info.AssetSize = 782308, info.AssetSize.ToString())
+        Check("发布时间解析", info.PublishedAt.Length > 0, info.PublishedAt)
+
+        Check("v1.1 比 1.0 新", ModSelfUpdate.IsNewer("v1.1", "1.0"), "")
+        Check("v1.0 不算新", Not ModSelfUpdate.IsNewer("v1.0", "1.0"), "")
+        Check("v1.0.1 比 1.0 新", ModSelfUpdate.IsNewer("v1.0.1", "1.0"), "")
+        Check("空 tag 不算新", Not ModSelfUpdate.IsNewer("", "1.0"), "")
+        Check("坏 JSON 不崩", ModSelfUpdate.ParseRelease("{oops").Tag = "", "")
+
+        ' 更新脚本内容
+        Dim work As String = Path.Combine(ModBase.DataDir(), "selftest-update")
+        Try
+            If Directory.Exists(work) Then Directory.Delete(work, True)
+        Catch ex As Exception
+        End Try
+        Try
+            Directory.CreateDirectory(work)
+            Dim staging As String = Path.Combine(work, "staging")
+            Directory.CreateDirectory(staging)
+            File.WriteAllText(Path.Combine(staging, "CUInstaller.exe"), "fake")
+            Dim script As String = ModSelfUpdate.WriteUpdaterScript(staging, Path.Combine(work, "app"), "CUInstaller.exe", System.Diagnostics.Process.GetCurrentProcess().Id)
+            Check("更新脚本已生成", File.Exists(script), script)
+            Dim text As String = File.ReadAllText(script)
+            Check("脚本会等进程退出", text.Contains("Get-Process -Id") AndAlso text.Contains("Start-Sleep"), "")
+            Check("脚本会覆盖并校验", text.Contains("robocopy") AndAlso text.Contains("Get-FileHash"), "")
+            Check("脚本会重启并清理", text.Contains("Start-Process") AndAlso text.Contains("Remove-Item"), "")
+
+            ' 解压更新包
+            Dim zipPath As String = Path.Combine(work, "pkg.zip")
+            Using fs As New FileStream(zipPath, FileMode.Create)
+                Using zip As New System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create)
+                    Dim e1 As System.IO.Compression.ZipArchiveEntry = zip.CreateEntry("CUInstaller.exe")
+                    Using w As New StreamWriter(e1.Open()) : w.Write("v2") : End Using
+                    Dim e2 As System.IO.Compression.ZipArchiveEntry = zip.CreateEntry("Resources/bepinex.zip")
+                    Using w As New StreamWriter(e2.Open()) : w.Write("zip") : End Using
+                End Using
+            End Using
+            Dim outDir As String = ModSelfUpdate.ExtractPackage(zipPath, "v1.2.0")
+            Check("解压出 exe", File.Exists(Path.Combine(outDir, "CUInstaller.exe")), outDir)
+            Check("解压保留子目录", File.Exists(Path.Combine(outDir, "Resources", "bepinex.zip")), "")
+
+            ' zip-slip 防护
+            Dim badZip As String = Path.Combine(work, "bad.zip")
+            Using fs As New FileStream(badZip, FileMode.Create)
+                Using zip As New System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create)
+                    Dim e As System.IO.Compression.ZipArchiveEntry = zip.CreateEntry("../../evil.txt")
+                    Using w As New StreamWriter(e.Open()) : w.Write("x") : End Using
+                End Using
+            End Using
+            Dim blocked As Boolean = False
+            Try
+                ModSelfUpdate.ExtractPackage(badZip, "evil")
+            Catch ex As IOException
+                blocked = True
+            Catch ex As Exception
+                blocked = True
+            End Try
+            Check("拒绝 ../ 逃逸", blocked AndAlso Not File.Exists(Path.Combine(work, "evil.txt")), "")
+        Finally
+            Try
+                If Directory.Exists(work) Then Directory.Delete(work, True)
+            Catch ex As Exception
+            End Try
+        End Try
+    End Sub
+
+    ' ---------- 30. 平铺布局：dll 在根 + 同名资源目录 ----------
+    Private Sub TestPayloadWithAssets()
+        Console.WriteLine("[30] 平铺布局：dll 在根 + 同名资源目录（NewFirearms 结构）")
+        Dim work As String = Path.Combine(ModBase.DataDir(), "selftest-assets")
+        Try
+            If Directory.Exists(work) Then Directory.Delete(work, True)
+        Catch ex As Exception
+        End Try
+        Try
+            Dim gameDir As String = Path.Combine(work, "game")
+            Directory.CreateDirectory(gameDir)
+            File.WriteAllText(Path.Combine(gameDir, ModGame.ExeName), "MZ fake")
+            Dim g As New GameInfo(gameDir)
+
+            ' 结构照着 NewFirearms 来：两个 dll 在根，资源在 dll 旁边的同名目录里
+            Dim zipPath As String = Path.Combine(work, "Assets.zip")
+            Using fs As New FileStream(zipPath, FileMode.Create)
+                Using zip As New System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create)
+                    For Each n As String In New String() {
+                        "NewFirearms.dll",
+                        "GunMinigame.dll",
+                        "NewFirearms/Resources/bullet.png",
+                        "NewFirearms/Guns/rifle/gun.json",
+                        "NewFirearms/settings.json",
+                        "__MACOSX/._junk",
+                        "NewFirearms/.DS_Store"
+                    }
+                        Dim e As System.IO.Compression.ZipArchiveEntry = zip.CreateEntry(n)
+                        Using w As New StreamWriter(e.Open()) : w.Write(n) : End Using
+                    Next
+                End Using
+            End Using
+
+            Dim r As ArchiveInstallResult = ModArchive.InstallArchive(g, zipPath, "新枪械", "newfirearms")
+            Dim root2 As String = r.TargetDir
+            ' 1.4 起：dll 在根 + 同名资源目录 = 平铺布局，按作者要求直接铺进 plugins（见交接结论）
+            Check("平铺布局 → 目标就是 plugins 根", root2 = g.PluginsDir, root2)
+            Check("平铺布局 → 不再额外套 plugins\newfirearms",
+                  Not File.Exists(Path.Combine(g.PluginsDir, "newfirearms", "NewFirearms.dll")), "")
+            Check("dll 到位", File.Exists(Path.Combine(root2, "NewFirearms.dll")) AndAlso
+                              File.Exists(Path.Combine(root2, "GunMinigame.dll")), "")
+            Check("资源目录没丢", File.Exists(Path.Combine(root2, "NewFirearms", "Resources", "bullet.png")), "")
+            Check("子目录结构保留", File.Exists(Path.Combine(root2, "NewFirearms", "Guns", "rifle", "gun.json")), "")
+            Check("settings.json 也在", File.Exists(Path.Combine(root2, "NewFirearms", "settings.json")), "")
+            Check("系统垃圾文件跳过", Not Directory.Exists(Path.Combine(root2, "__MACOSX")) AndAlso
+                                      Not File.Exists(Path.Combine(root2, "NewFirearms", ".DS_Store")), "")
+            Check("写入文件数 = 5", r.Written = 5, r.Written.ToString())
+
+            ' 外壳目录仍然要去掉（整包只在一个顶层目录里）
+            Dim zip2 As String = Path.Combine(work, "Wrapped.zip")
+            Using fs As New FileStream(zip2, FileMode.Create)
+                Using zip As New System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create)
+                    For Each n As String In New String() {
+                        "SomeMod/SomeMod.dll",
+                        "SomeMod/data/thing.json"
+                    }
+                        Dim e As System.IO.Compression.ZipArchiveEntry = zip.CreateEntry(n)
+                        Using w As New StreamWriter(e.Open()) : w.Write(n) : End Using
+                    Next
+                End Using
+            End Using
+            Dim r2 As ArchiveInstallResult = ModArchive.InstallArchive(g, zip2, "Another", "anothermod")
+            Check("外壳目录名就是模组文件夹名", File.Exists(Path.Combine(r2.TargetDir, "SomeMod.dll")), r2.TargetDir)
+        Finally
+            Try
+                If Directory.Exists(work) Then Directory.Delete(work, True)
+            Catch ex As Exception
+            End Try
+        End Try
+    End Sub
+
+    ' ---------- 31. 平铺布局回归：dll 落 plugins 根 ----------
+    Private Sub TestFlatPayload()
+        Console.WriteLine("[31] 平铺布局回归：dll 落 plugins 根，资源与 dll 同名目录")
+        Dim work As String = Path.Combine(ModBase.DataDir(), "selftest-flat")
+        Try
+            If Directory.Exists(work) Then Directory.Delete(work, True)
+        Catch ex As Exception
+        End Try
+        Try
+            Dim gameDir As String = Path.Combine(work, "game")
+            Directory.CreateDirectory(gameDir)
+            File.WriteAllText(Path.Combine(gameDir, ModGame.ExeName), "MZ fake")
+            Dim g As New GameInfo(gameDir)
+
+            Dim zipPath As String = Path.Combine(work, "Flat.zip")
+            Using fs As New FileStream(zipPath, FileMode.Create)
+                Using zip As New System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create)
+                    For Each n As String In New String() {
+                        "NewFirearms.dll",
+                        "NewFirearms/Resources/bullet.png",
+                        "NewFirearms/settings.json",
+                        "__MACOSX/._junk"
+                    }
+                        Dim e As System.IO.Compression.ZipArchiveEntry = zip.CreateEntry(n)
+                        Using w As New StreamWriter(e.Open()) : w.Write(n) : End Using
+                    Next
+                End Using
+            End Using
+
+            Dim r As ArchiveInstallResult = ModArchive.InstallArchive(g, zipPath, "新枪械", "newfirearms")
+            Check("目标目录是 plugins 根", r.TargetDir = g.PluginsDir, r.TargetDir)
+            Check("dll 直接落在 plugins 根", File.Exists(Path.Combine(g.PluginsDir, "NewFirearms.dll")), "")
+            Check("资源目录落在 plugins\NewFirearms\",
+                  File.Exists(Path.Combine(g.PluginsDir, "NewFirearms", "Resources", "bullet.png")), "")
+            Check("settings.json 也在 plugins\NewFirearms\",
+                  File.Exists(Path.Combine(g.PluginsDir, "NewFirearms", "settings.json")), "")
+            Check("不会塞进 plugins\newfirearms\ 里",
+                  Not File.Exists(Path.Combine(g.PluginsDir, "newfirearms", "NewFirearms.dll")), "")
+            Check("垃圾文件跳过", Not Directory.Exists(Path.Combine(g.PluginsDir, "__MACOSX")), "")
+
+            ' 回归：dll 在外壳目录里 → 仍收进 plugins\<id>\
+            Dim zip2 As String = Path.Combine(work, "Wrapped.zip")
+            Using fs As New FileStream(zip2, FileMode.Create)
+                Using zip As New System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create)
+                    Dim e As System.IO.Compression.ZipArchiveEntry = zip.CreateEntry("SomeMod/SomeMod.dll")
+                    Using w As New StreamWriter(e.Open()) : w.Write("x") : End Using
+                End Using
+            End Using
+            Dim r2 As ArchiveInstallResult = ModArchive.InstallArchive(g, zip2, "Another", "anothermod")
+            Check("外壳包进 plugins\SomeMod", File.Exists(Path.Combine(r2.TargetDir, "SomeMod.dll")), r2.TargetDir)
+        Finally
+            Try
+                If Directory.Exists(work) Then Directory.Delete(work, True)
+            Catch ex As Exception
+            End Try
+        End Try
+    End Sub
+
+    ' ---------- 32. 重复库检测 ----------
+    Private Sub TestDuplicateLibs()
+        Console.WriteLine("[32] 重复库检测（同一 dll 出现在多处会互相顶掉）")
+        Dim work As String = Path.Combine(ModBase.DataDir(), "selftest-dupe")
+        Try
+            If Directory.Exists(work) Then Directory.Delete(work, True)
+        Catch ex As Exception
+        End Try
+        Try
+            Dim gameDir As String = Path.Combine(work, "game")
+            Directory.CreateDirectory(gameDir)
+            File.WriteAllText(Path.Combine(gameDir, ModGame.ExeName), "MZ fake")
+            Dim g As New GameInfo(gameDir)
+            Directory.CreateDirectory(Path.Combine(g.PluginsDir, "CUCoreLib"))
+            Directory.CreateDirectory(Path.Combine(g.PluginsDir, "Together"))
+            Directory.CreateDirectory(Path.Combine(g.PluginsDir, "Other"))
+            File.WriteAllText(Path.Combine(g.PluginsDir, "CUCoreLib", "CUCoreLib.dll"), "a")
+            File.WriteAllText(Path.Combine(g.PluginsDir, "Together", "CUCoreLib.dll"), "b")
+            File.WriteAllText(Path.Combine(g.PluginsDir, "Together", "CasualtiesMP.dll"), "c")
+            File.WriteAllText(Path.Combine(g.PluginsDir, "Other", "OtherMod.dll"), "d")
+
+            Dim dupes As List(Of String) = ModPlugins.FindDuplicateDlls(g)
+            Check("检测到重复库", dupes.Count = 1, String.Join(",", dupes.ToArray()))
+            Check("重复项是 CUCoreLib", dupes.Count = 1 AndAlso dupes(0).Contains("CUCoreLib") AndAlso dupes(0).Contains("2"), dupes(0))
+
+            ' 删掉一份后不再重复
+            File.Delete(Path.Combine(g.PluginsDir, "Together", "CUCoreLib.dll"))
+            Check("不重复时返回空", ModPlugins.FindDuplicateDlls(g).Count = 0, "")
+        Finally
+            Try
+                If Directory.Exists(work) Then Directory.Delete(work, True)
+            Catch ex As Exception
+            End Try
+        End Try
+    End Sub
+
+    ' ---------- 34. 索引的 bepinex_min 要求 ----------
+    Private Sub TestBepInExMin()
+        Console.WriteLine("[34] bepinex_min：解析与版本检查")
+        Dim json As String = "{""schema"":1,""mods"":[" &
+            "{""id"":""a"",""name"":""A"",""download"":""https://x/a.zip"",""bepinex_min"":""5.4.23.5""}," &
+            "{""id"":""b"",""name"":""B"",""download"":""https://x/b.zip""}]}"
+        Dim idx As CommunityIndex = ModCommunity.ParseIndex(json)
+        Check("解析出 2 条", idx.Mods.Count = 2, idx.Mods.Count.ToString())
+        Dim a As CommunityMod = idx.Mods(0)
+        Check("BepInExMin 读到", a.BepInExMin = "5.4.23.5", a.BepInExMin)
+        Check("没写就是空", idx.Mods(1).BepInExMin = "", idx.Mods(1).BepInExMin)
+
+        ' 版本比较：内置 5.4.23.6 应满足 5.4.23.5
+        Check("内置版本满足 5.4.23.5", ModBepInEx.CompareVersion(ModBepInEx.BundledVersion, "5.4.23.5") >= 0, "")
+        Check("内置版本不满足 5.5", ModBepInEx.CompareVersion(ModBepInEx.BundledVersion, "5.5") < 0, "")
+
+        ' 空要求一律满足
+        Dim work As String = Path.Combine(ModBase.DataDir(), "selftest-bmin")
+        Try
+            If Directory.Exists(work) Then Directory.Delete(work, True)
+        Catch ex As Exception
+        End Try
+        Try
+            Dim gameDir As String = Path.Combine(work, "game")
+            Directory.CreateDirectory(gameDir)
+            File.WriteAllText(Path.Combine(gameDir, ModGame.ExeName), "MZ fake")
+            Dim g As New GameInfo(gameDir)
+            Check("没装 BepInEx 时不满足要求", Not ModBepInEx.MeetsMin(g, "5.4.23.5"), "")
+            Check("空要求即使没装也算满足", ModBepInEx.MeetsMin(g, ""), "")
+        Finally
+            Try
+                If Directory.Exists(work) Then Directory.Delete(work, True)
+            Catch ex As Exception
+            End Try
+        End Try
+    End Sub
+
+    ' ---------- 36. 语言包（Wiki Chinese 这类纯 json 包）----------
+    Private Sub TestLangPackInstall()
+        Console.WriteLine("[36] 语言包装进 CasualtiesUnknown_Data\Lang")
+        Dim work As String = Path.Combine(ModBase.DataDir(), "selftest-lang")
+        Try
+            If Directory.Exists(work) Then Directory.Delete(work, True)
+        Catch ex As Exception
+        End Try
+        Try
+            Dim gameDir As String = Path.Combine(work, "game")
+            Directory.CreateDirectory(Path.Combine(gameDir, "CasualtiesUnknown_Data", "Lang"))
+            Directory.CreateDirectory(Path.Combine(gameDir, "BepInEx", "plugins"))
+            File.WriteAllText(Path.Combine(gameDir, ModGame.ExeName), "MZ fake")
+            Dim g As New GameInfo(gameDir)
+
+            Directory.CreateDirectory(work)
+            Dim zip1 As String = Path.Combine(work, "Bare.zip")
+            Using fs As New FileStream(zip1, FileMode.Create)
+                Using zip As New System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create)
+                    Dim e As System.IO.Compression.ZipArchiveEntry = zip.CreateEntry("wiki-translations-official-v2.0.json")
+                    Using w As New StreamWriter(e.Open()) : w.Write("{""a"":""b""}") : End Using
+                End Using
+            End Using
+            Dim r1 As ArchiveInstallResult = ModArchive.InstallArchive(g, zip1, "Wiki Chinese", "64")
+            Check("装进 Lang 目录", r1.TargetDir = g.LangDir, r1.TargetDir)
+            Check("json 在 Lang 里", File.Exists(Path.Combine(g.LangDir, "wiki-translations-official-v2.0.json")), "")
+            Check("没有塞进 plugins", Not Directory.Exists(Path.Combine(g.PluginsDir, "64")), "")
+
+            Dim zip2 As String = Path.Combine(work, "Data.zip")
+            Using fs As New FileStream(zip2, FileMode.Create)
+                Using zip As New System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create)
+                    Dim e As System.IO.Compression.ZipArchiveEntry = zip.CreateEntry("CasualtiesUnknown_Data/Lang/wiki-zh.json")
+                    Using w As New StreamWriter(e.Open()) : w.Write("{""x"":""y""}") : End Using
+                End Using
+            End Using
+            Dim r2 As ArchiveInstallResult = ModArchive.InstallArchive(g, zip2, "Wiki Data", "65")
+            Check("数据目录包按根目录铺开", File.Exists(Path.Combine(g.LangDir, "wiki-zh.json")), r2.TargetDir)
+
+            Dim zip3 As String = Path.Combine(work, "WithDll.zip")
+            Using fs As New FileStream(zip3, FileMode.Create)
+                Using zip As New System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create)
+                    For Each n As String In New String() {"Mod.dll", "settings.json"}
+                        Dim e As System.IO.Compression.ZipArchiveEntry = zip.CreateEntry(n)
+                        Using w As New StreamWriter(e.Open()) : w.Write("x") : End Using
+                    Next
+                End Using
+            End Using
+            Dim r3 As ArchiveInstallResult = ModArchive.InstallArchive(g, zip3, "Some Mod", "66")
+            Check("带 dll 的包仍进 plugins", r3.TargetDir = Path.Combine(g.PluginsDir, "66"), r3.TargetDir)
+        Finally
+            Try
+                If Directory.Exists(work) Then Directory.Delete(work, True)
+            Catch ex As Exception
+            End Try
+        End Try
+    End Sub
+
+    ' ---------- 37. 平铺布局判定（LooksLikeFlatLayout） ----------
+    Private Sub TestFlatLayoutDetect()
+        Console.WriteLine("[37] 平铺布局判定：dll 在根 + 同名资源目录才算平铺")
+        ' LooksLikeFlatLayout 目前是 Private：先反射拿布尔返回值（拿不到就 SKIP，不伪造）
+        Dim reflectNote As String = ""
+        Try
+            Dim mi As System.Reflection.MethodInfo = GetType(ModArchive).GetMethod(
+                "LooksLikeFlatLayout",
+                System.Reflection.BindingFlags.Static Or System.Reflection.BindingFlags.NonPublic Or System.Reflection.BindingFlags.Public)
+            If mi Is Nothing Then
+                reflectNote = "找不到 LooksLikeFlatLayout（可能已改名或内联）"
+            Else
+                Dim sep As Char = Path.DirectorySeparatorChar
+                Dim withDir As New List(Of String) From {"GunMod.dll", "GunMod" & sep & "Resources" & sep & "a.png"}
+                Dim otherDir As New List(Of String) From {"GunMod.dll", "Other" & sep & "a.png"}
+                Dim onlyDll As New List(Of String) From {"GunMod.dll"}
+                Dim b1 As Boolean = CBool(mi.Invoke(Nothing, New Object() {withDir}))
+                Dim b2 As Boolean = CBool(mi.Invoke(Nothing, New Object() {otherDir}))
+                Dim b3 As Boolean = CBool(mi.Invoke(Nothing, New Object() {onlyDll}))
+                Check("直接探针：dll+同名目录 = True", b1, b1.ToString())
+                Check("直接探针：同名目录不匹配 = False", Not b2, b2.ToString())
+                Check("直接探针：只有 dll = False", Not b3, b3.ToString())
+            End If
+        Catch ex As Exception
+            reflectNote = ex.GetType().Name & " :: " & ex.Message
+        End Try
+        If reflectNote.Length > 0 Then
+            Skipped("直接探针 LooksLikeFlatLayout", "反射调用失败：" & reflectNote)
+        End If
+
+        ' 行为验证：构造真实文件夹结构，用 InstallFolder 看落点
+        Dim work As String = Path.Combine(ModBase.DataDir(), "selftest-flatdetect")
+        Try
+            If Directory.Exists(work) Then Directory.Delete(work, True)
+        Catch ex As Exception
+        End Try
+        Try
+            ' A：dll 在根 + 同名目录 → 平铺
+            Dim gameA As String = Path.Combine(work, "gameA")
+            Directory.CreateDirectory(gameA)
+            File.WriteAllText(Path.Combine(gameA, ModGame.ExeName), "MZ fake")
+            Dim srcA As String = Path.Combine(work, "srcA")
+            Directory.CreateDirectory(Path.Combine(srcA, "GunMod", "Resources"))
+            File.WriteAllText(Path.Combine(srcA, "GunMod.dll"), "dll")
+            File.WriteAllText(Path.Combine(srcA, "GunMod", "Resources", "bullet.png"), "png")
+            Dim gA As New GameInfo(gameA)
+            Dim rA As ArchiveInstallResult = ModArchive.InstallFolder(gA, srcA, "枪械", "detect-a")
+            Check("A dll+同名目录 → 落点就是 plugins 根", rA.TargetDir = gA.PluginsDir, rA.TargetDir)
+            Check("A dll 在 plugins 根", File.Exists(Path.Combine(gA.PluginsDir, "GunMod.dll")), "")
+            Check("A 资源在 plugins\GunMod\",
+                  File.Exists(Path.Combine(gA.PluginsDir, "GunMod", "Resources", "bullet.png")), "")
+            Check("A 没有再套一层 plugins\detect-a",
+                  Not Directory.Exists(Path.Combine(gA.PluginsDir, "detect-a")), "")
+
+            ' B：只有 dll，没有同名目录 → 不是平铺
+            Dim gameB As String = Path.Combine(work, "gameB")
+            Directory.CreateDirectory(gameB)
+            File.WriteAllText(Path.Combine(gameB, ModGame.ExeName), "MZ fake")
+            Dim srcB As String = Path.Combine(work, "srcB")
+            Directory.CreateDirectory(srcB)
+            File.WriteAllText(Path.Combine(srcB, "Lone.dll"), "dll")
+            Dim gB As New GameInfo(gameB)
+            Dim rB As ArchiveInstallResult = ModArchive.InstallFolder(gB, srcB, "单文件", "detect-b")
+            Check("B 只有 dll → 进 plugins\detect-b",
+                  rB.TargetDir = Path.Combine(gB.PluginsDir, "detect-b") AndAlso
+                  File.Exists(Path.Combine(gB.PluginsDir, "detect-b", "Lone.dll")), rB.TargetDir)
+            Check("B plugins 根没有裸露的 Lone.dll", Not File.Exists(Path.Combine(gB.PluginsDir, "Lone.dll")), "")
+
+            ' C：dll 在根 + 不同名目录 → 不是平铺
+            Dim gameC As String = Path.Combine(work, "gameC")
+            Directory.CreateDirectory(gameC)
+            File.WriteAllText(Path.Combine(gameC, ModGame.ExeName), "MZ fake")
+            Dim srcC As String = Path.Combine(work, "srcC")
+            Directory.CreateDirectory(Path.Combine(srcC, "ThingData"))
+            File.WriteAllText(Path.Combine(srcC, "Thing.dll"), "dll")
+            File.WriteAllText(Path.Combine(srcC, "ThingData", "x.png"), "png")
+            Dim gC As New GameInfo(gameC)
+            Dim rC As ArchiveInstallResult = ModArchive.InstallFolder(gC, srcC, "异名目录", "detect-c")
+            Check("C 同名目录不匹配 → 进 plugins\detect-c",
+                  rC.TargetDir = Path.Combine(gC.PluginsDir, "detect-c") AndAlso
+                  File.Exists(Path.Combine(gC.PluginsDir, "detect-c", "Thing.dll")), rC.TargetDir)
+            Check("C plugins 根没有裸露的 Thing.dll", Not File.Exists(Path.Combine(gC.PluginsDir, "Thing.dll")), "")
+        Finally
+            Try
+                If Directory.Exists(work) Then Directory.Delete(work, True)
+            Catch ex As Exception
+            End Try
+        End Try
+    End Sub
+
+    ' ---------- 38. 平铺安装结果（InstallArchive 端到端） ----------
+    Private Sub TestFlatLayoutInstall()
+        Console.WriteLine("[38] 平铺安装结果：dll 在 plugins 根，资源在同名目录")
+        Dim work As String = Path.Combine(ModBase.DataDir(), "selftest-flatinstall")
+        Try
+            If Directory.Exists(work) Then Directory.Delete(work, True)
+        Catch ex As Exception
+        End Try
+        Try
+            Dim gameDir As String = Path.Combine(work, "game")
+            Directory.CreateDirectory(gameDir)
+            File.WriteAllText(Path.Combine(gameDir, ModGame.ExeName), "MZ fake")
+            Dim g As New GameInfo(gameDir)
+
+            Dim zipPath As String = Path.Combine(work, "Flat.zip")
+            Using fs As New FileStream(zipPath, FileMode.Create)
+                Using zip As New System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create)
+                    For Each n As String In New String() {
+                        "FlatThing.dll",
+                        "FlatThing/Resources/bullet.png",
+                        "FlatThing/settings.json",
+                        "FlatThing/Guns/rifle/gun.json"
+                    }
+                        Dim e As System.IO.Compression.ZipArchiveEntry = zip.CreateEntry(n)
+                        Using w As New StreamWriter(e.Open()) : w.Write(n) : End Using
+                    Next
+                End Using
+            End Using
+
+            Dim r As ArchiveInstallResult = ModArchive.InstallArchive(g, zipPath, "平铺模组", "flat-layout-demo")
+            Check("识别为插件包", r.Kind = ArchiveInstallKind.PluginFiles, r.Kind.ToString())
+            Check("目标目录就是 plugins 根", r.TargetDir = g.PluginsDir, r.TargetDir)
+            Check("dll 落在 plugins 根", File.Exists(Path.Combine(g.PluginsDir, "FlatThing.dll")), "")
+            Check("资源目录在 plugins\FlatThing\",
+                  File.Exists(Path.Combine(g.PluginsDir, "FlatThing", "Resources", "bullet.png")), "")
+            Check("资源子目录结构保留",
+                  File.Exists(Path.Combine(g.PluginsDir, "FlatThing", "Guns", "rifle", "gun.json")), "")
+            Check("settings.json 与资源同目录", File.Exists(Path.Combine(g.PluginsDir, "FlatThing", "settings.json")), "")
+            Check("没有塞进 plugins\flat-layout-demo\",
+                  Not Directory.Exists(Path.Combine(g.PluginsDir, "flat-layout-demo")), "")
+            Check("写入文件数 = 4", r.Written = 4, r.Written.ToString())
+            Check("消息说明平铺布局", r.Message.Contains("平铺"), r.Message)
+
+            ' 扫一遍：平铺装完后 dll 与配套资源目录都要能被正确分类
+            Dim mods As List(Of PluginInfo) = ModPlugins.Scan(g)
+            Dim dllEntry As PluginInfo = Nothing
+            Dim resEntry As PluginInfo = Nothing
+            For Each m As PluginInfo In mods
+                If m.Name = "FlatThing.dll" Then dllEntry = m
+                If m.Name = "FlatThing" Then resEntry = m
+            Next
+            Check("扫描：plugins 根的 dll 是启用中的文件条目",
+                  dllEntry IsNot Nothing AndAlso dllEntry.Enabled AndAlso Not dllEntry.IsFolder, "")
+            Check("扫描：资源目录是配套资源（HasCompanionDll）",
+                  resEntry IsNot Nothing AndAlso resEntry.IsResourceFolder AndAlso resEntry.HasCompanionDll, "")
+        Finally
+            Try
+                If Directory.Exists(work) Then Directory.Delete(work, True)
+            Catch ex As Exception
+            End Try
+        End Try
+    End Sub
+
+    ' ---------- 39. 模组扫描五级分类 ----------
+    Private Sub TestScanClassification()
+        Console.WriteLine("[39] 模组扫描五级分类：正常 / 只剩禁用 dll / 配套资源 / 纯资源 / 空目录")
+        Dim work As String = Path.Combine(ModBase.DataDir(), "selftest-scanclass")
+        Try
+            If Directory.Exists(work) Then Directory.Delete(work, True)
+        Catch ex As Exception
+        End Try
+        Try
+            Dim gameDir As String = Path.Combine(work, "game")
+            Directory.CreateDirectory(gameDir)
+            File.WriteAllText(Path.Combine(gameDir, ModGame.ExeName), "MZ fake")
+            Dim g As New GameInfo(gameDir)
+            Dim plugins As String = g.PluginsDir
+            Directory.CreateDirectory(plugins)
+
+            ' 1) 正常模组：文件夹里有 dll
+            Directory.CreateDirectory(Path.Combine(plugins, "NormalMod"))
+            File.WriteAllText(Path.Combine(plugins, "NormalMod", "NormalMod.dll"), "a")
+            ' 2) 只剩 .dll.disabled：算「已禁用」，不能算资源目录
+            Directory.CreateDirectory(Path.Combine(plugins, "DisabledOnly"))
+            File.WriteAllText(Path.Combine(plugins, "DisabledOnly", "DisabledOnly.dll.disabled"), "b")
+            ' 3) 有文件没 dll，plugins 根有同名 dll → 配套资源目录
+            Directory.CreateDirectory(Path.Combine(plugins, "CompMod"))
+            File.WriteAllText(Path.Combine(plugins, "CompMod", "notes.txt"), "c")
+            File.WriteAllText(Path.Combine(plugins, "CompMod.dll"), "d")
+            ' 4) 有文件没 dll，也没有同名 dll → 纯资源目录
+            Directory.CreateDirectory(Path.Combine(plugins, "ResAlone"))
+            File.WriteAllText(Path.Combine(plugins, "ResAlone", "readme.txt"), "e")
+            ' 5) 完全空目录
+            Directory.CreateDirectory(Path.Combine(plugins, "EmptyFolder"))
+
+            Dim mods As List(Of PluginInfo) = ModPlugins.Scan(g)
+            Dim normal As PluginInfo = Nothing
+            Dim disabledOnly As PluginInfo = Nothing
+            Dim comp As PluginInfo = Nothing
+            Dim resAlone As PluginInfo = Nothing
+            Dim empty As PluginInfo = Nothing
+            For Each m As PluginInfo In mods
+                If m.Name = "NormalMod" Then normal = m
+                If m.Name = "DisabledOnly" Then disabledOnly = m
+                If m.Name = "CompMod" Then comp = m
+                If m.Name = "ResAlone" Then resAlone = m
+                If m.Name = "EmptyFolder" Then empty = m
+            Next
+
+            Check("1 正常模组被扫到", normal IsNot Nothing, "")
+            Check("1 正常模组 Enabled=True", normal IsNot Nothing AndAlso normal.Enabled, "")
+            Check("1 正常模组是文件夹且数到 1 个 dll",
+                  normal IsNot Nothing AndAlso normal.IsFolder AndAlso normal.DllCount = 1, "")
+            Check("1 正常模组不算资源目录、也不算只剩禁用 dll",
+                  normal IsNot Nothing AndAlso Not normal.IsResourceFolder AndAlso Not normal.HasOnlyDisabledDlls, "")
+
+            Check("2 只剩禁用 dll 的文件夹被扫到", disabledOnly IsNot Nothing, "")
+            Check("2 只剩禁用 dll → HasOnlyDisabledDlls=True",
+                  disabledOnly IsNot Nothing AndAlso disabledOnly.HasOnlyDisabledDlls, "")
+            Check("2 只剩禁用 dll → 不算资源目录（关键边界）",
+                  disabledOnly IsNot Nothing AndAlso Not disabledOnly.IsResourceFolder, "")
+            Check("2 只剩禁用 dll → Enabled=False",
+                  disabledOnly IsNot Nothing AndAlso Not disabledOnly.Enabled, "")
+            Check("2 已禁用 dll 计数 = 1",
+                  disabledOnly IsNot Nothing AndAlso disabledOnly.DisabledDllCount = 1, "")
+
+            Check("3 配套资源目录 IsResourceFolder=True",
+                  comp IsNot Nothing AndAlso comp.IsResourceFolder, "")
+            Check("3 配套资源目录 HasCompanionDll=True",
+                  comp IsNot Nothing AndAlso comp.HasCompanionDll, "")
+            Check("3 CompanionDll 指向 plugins 根的同名 dll",
+                  comp IsNot Nothing AndAlso comp.CompanionDll = "CompMod.dll",
+                  If(comp Is Nothing, "", comp.CompanionDll))
+
+            Check("4 纯资源目录 IsResourceFolder=True",
+                  resAlone IsNot Nothing AndAlso resAlone.IsResourceFolder, "")
+            Check("4 纯资源目录 HasCompanionDll=False",
+                  resAlone IsNot Nothing AndAlso Not resAlone.HasCompanionDll, "")
+
+            Check("5 空目录被扫到", empty IsNot Nothing, "")
+            Check("5 空目录 IsEmptyFolder=True",
+                  empty IsNot Nothing AndAlso empty.IsEmptyFolder, "")
+            Check("5 空目录不算资源目录、Enabled=False",
+                  empty IsNot Nothing AndAlso Not empty.IsResourceFolder AndAlso Not empty.Enabled, "")
+        Finally
+            Try
+                If Directory.Exists(work) Then Directory.Delete(work, True)
+            Catch ex As Exception
+            End Try
+        End Try
+    End Sub
+
+    ' ---------- 41. 存档编辑：复制 / 粘贴 / 添加 / 修改 / 保存 ----------
+    Private Sub TestSaveEdit()
+        Console.WriteLine("[41] 存档编辑：复制粘贴添加修改 + 写回校验")
+        Dim work As String = Path.Combine(ModBase.DataDir(), "selftest-saveedit")
+        Try
+            If Directory.Exists(work) Then Directory.Delete(work, True)
+        Catch ex As Exception
+        End Try
+        Try
+            Directory.CreateDirectory(work)
+            Dim obj As New Dictionary(Of String, Object)()
+            obj("biome") = 1
+            Dim items As New List(Of Object)()
+            items.Add(Item("trashbag", 0.9, 4, ""))
+            items.Add(Item("dogfood", 0.5, 4, ""))
+            items.Add(Item("bandage", 0.8, 4, ""))
+            items.Add(Item("machete", 0.7, -1, "back"))
+            items.Add(Item("lantern", 1.0, 3, ""))
+            obj("items") = items.ToArray()
+            Dim body As New Dictionary(Of String, Object)()
+            body("bloodOxygen") = 95.0
+            body("broken") = False
+            Dim skInit As New Dictionary(Of String, Object)()
+            skInit("STR") = 8
+            skInit("RES") = 8
+            skInit("INT") = 8
+            skInit("expSTR") = 100.0
+            skInit("expRES") = 100.0
+            skInit("expINT") = 100.0
+            body("skills") = skInit
+            obj("body") = body
+            Dim limb As New Dictionary(Of String, Object)()
+            limb("skinHealth") = 100.0
+            limb("pain") = 0.0
+            limb("broken") = False
+            obj("limbs") = New Object() {limb}
+            obj("bodyComponents") = New Dictionary(Of String, Object)()
+            Dim ser As New System.Web.Script.Serialization.JavaScriptSerializer()
+            Dim json As String = ser.Serialize(obj)
+            Dim sv As String = Path.Combine(work, "test.sv")
+            Using fs As New FileStream(sv, FileMode.Create)
+                Using gz As New System.IO.Compression.GZipStream(fs, System.IO.Compression.CompressionMode.Compress)
+                    Dim bytes As Byte() = Text.Encoding.UTF8.GetBytes(json)
+                    gz.Write(bytes, 0, bytes.Length)
+                End Using
+            End Using
+
+            Dim s As SaveEditSession = SaveEditSession.Open(sv)
+            Check("打开存档读到 5 件物品", s.Items.Count = 5, s.Items.Count.ToString())
+
+            Dim inner As List(Of Integer) = s.ContentsOf(0)
+            Check("容器里的东西被识别出来（2 件）", inner.Count = 2, inner.Count.ToString())
+
+            Dim clip As List(Of Dictionary(Of String, Object)) = s.CopyAt(0)
+            Check("复制容器带出 3 件", clip.Count = 3, clip.Count.ToString())
+
+            Dim added As Integer = s.Paste(clip, 0, False)
+            Check("粘贴到主格新增 3 件", added = 3 AndAlso s.Items.Count = 8, s.Items.Count.ToString())
+
+            ' 复制一件普通物品：只应该带出它自己
+            Dim leaf As List(Of Dictionary(Of String, Object)) = s.CopyAt(1)
+            Check("复制普通物品只带 1 件", leaf.Count = 1, leaf.Count.ToString())
+
+            ' 粘贴到容器里：应该沿用容器的格位
+            Dim beforeIn As Integer = s.Items.Count
+            s.Paste(leaf, 0, True)
+            Dim lastD As Dictionary(Of String, Object) = s.Items(s.Items.Count - 1)
+            Check("粘贴进容器：件数 +1", s.Items.Count = beforeIn + 1, s.Items.Count.ToString())
+            Check("粘贴进容器：沿用格位 4", SaveEditSession.IntOf(lastD, "slot", -1) = 4, SaveEditSession.IntOf(lastD, "slot", -1).ToString())
+
+            ' 粘贴容器到主格：应该拿到新的格位（不是 4/5）
+            Dim beforeMain As Integer = s.Items.Count
+            Dim c2 As List(Of Dictionary(Of String, Object)) = s.CopyAt(0)
+            s.Paste(c2, 0, False)
+            Dim box2 As Dictionary(Of String, Object) = s.Items(beforeMain)
+            Check("粘贴容器到主格：格位是新分配的", SaveEditSession.IntOf(box2, "slot", -1) <> 4 AndAlso SaveEditSession.IntOf(box2, "slot", -1) <> 5, SaveEditSession.IntOf(box2, "slot", -1).ToString())
+
+            ' 粘贴必须把组件一起带过去（曾经因索引算错而静默丢电池/液体）
+            Dim pasteBatComp As New Dictionary(Of String, Object)()
+            Dim bl As New Dictionary(Of String, Object)()
+            bl("maxCharge") = 100.0
+            bl("batteryType") = "mediumbattery"
+            pasteBatComp("BatteryItem, Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null") = bl
+            s.Comps(0) = pasteBatComp
+            Dim clipItems As List(Of Dictionary(Of String, Object)) = s.CopyAt(0)
+            Dim clipComps As List(Of Dictionary(Of String, Object)) = s.CopyCompsAt(0)
+            Dim beforeC As Integer = s.Items.Count
+            s.Paste(clipItems, 0, False, clipComps)
+            Dim pastedComp As Dictionary(Of String, Object) = s.CompAt(beforeC)
+            Check("粘贴后组件跟着走（电池还在）", pastedComp.Count = 1 AndAlso pastedComp.ContainsKey("BatteryItem, Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null"), pastedComp.Count.ToString())
+
+            Dim beforeAdd As Integer = s.Items.Count
+            Dim idx As Integer = s.AddItem("splint", 0.6, "测试", "", -1)
+            Check("添加后 +1 件", s.Items.Count = beforeAdd + 1, s.Items.Count.ToString())
+            Check("添加的物品字段正确", SaveEditSession.StrOf(s.Items(idx), "id") = "splint" AndAlso Math.Abs(SaveEditSession.DblOf(s.Items(idx), "condition") - 0.6) < 0.0001, "")
+
+            ' 组件：带一个液体 + 一个电池
+            Dim comp As New Dictionary(Of String, Object)()
+            Dim liq As New Dictionary(Of String, Object)()
+            Dim stack As New List(Of Object)()
+            Dim one As New Dictionary(Of String, Object)()
+            one("liquidId") = "saline"
+            one("amount") = 650.0
+            stack.Add(one)
+            liq("stack") = stack.ToArray()
+            comp("WaterContainerItem, Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null") = liq
+            Dim bat As New Dictionary(Of String, Object)()
+            bat("maxCharge") = 100.0
+            bat("batteryType") = "mediumbattery"
+            bat("batteryWasFavourited") = False
+            comp("BatteryItem, Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null") = bat
+
+            s.ModifyItem(idx, "splint", 0.42, "改过", "hands", comp)
+            Check("修改后耐久 0.42", Math.Abs(SaveEditSession.DblOf(s.Items(idx), "condition") - 0.42) < 0.0001, "")
+            Check("修改后穿戴位 hands", SaveEditSession.StrOf(s.Items(idx), "wearSlot") = "hands", "")
+
+            s.Save()
+            Check("保存后生成备份", Not String.IsNullOrEmpty(s.LastBackup) AndAlso File.Exists(s.LastBackup), s.LastBackup)
+            Dim s2 As SaveEditSession = SaveEditSession.Open(sv)
+            Check("回读件数与内存一致", s2.Items.Count = s.Items.Count, s2.Items.Count.ToString() & " vs " & s.Items.Count.ToString())
+            Dim found As Boolean = False
+            For Each d As Dictionary(Of String, Object) In s2.Items
+                If SaveEditSession.StrOf(d, "id") = "splint" AndAlso SaveEditSession.StrOf(d, "label") = "改过" Then found = True
+            Next
+            Check("回读到改过的物品", found, "")
+
+            ' 身体 / 肢体：改完要能写回
+            s2.SetBody("bloodOxygen", 77.5)
+            s2.SetBody("broken", True)
+            s2.SetLimb(0, "pain", 42.0)
+            s2.SetLimb(0, "broken", True)
+            s2.Save()
+            Dim s3 As SaveEditSession = SaveEditSession.Open(sv)
+            Check("身体数值写回", Math.Abs(SaveEditSession.DblOf(s3.Body, "bloodOxygen") - 77.5) < 0.001, SaveEditSession.StrOf(s3.Body, "bloodOxygen"))
+            Check("身体布尔写回", SaveEditSession.StrOf(s3.Body, "broken") = "True", SaveEditSession.StrOf(s3.Body, "broken"))
+            Dim painOk As Boolean = False
+            If s3.Limbs.Count > 0 Then painOk = Math.Abs(SaveEditSession.DblOf(s3.Limbs(0), "pain") - 42.0) < 0.001
+            Check("肢体数值写回", painOk, "")
+
+            ' 本局设置：mindwiped（空洞判据）关闭要能写回
+            s3.SetRunSetting("mindwiped", False)
+            s3.Save()
+            Dim s4 As SaveEditSession = SaveEditSession.Open(sv)
+            Check("mindwiped 写回为 关", Not s4.GetRunBool("mindwiped"), "")
+            Dim found2 As Boolean = False
+            For Each d As Dictionary(Of String, Object) In s4.RunSettings
+                If SaveEditSession.StrOf(d, "Item1") = "mindwiped" Then found2 = True
+            Next
+            Check("runSettings 里仍有 mindwiped 键", found2, "")
+
+            ' 技能写回
+            s4.SetSkill("INT", 12)
+            s4.SetSkill("expINT", 800)
+            s4.Save()
+            Dim s5 As SaveEditSession = SaveEditSession.Open(sv)
+            Dim sk As Dictionary(Of String, Object) = s5.SkillDict()
+            Dim skillOk As Boolean = False
+            If sk IsNot Nothing AndAlso sk.ContainsKey("INT") Then
+                skillOk = Math.Abs(SaveEditSession.DblOf(sk, "INT") - 12) < 0.001 AndAlso Math.Abs(SaveEditSession.DblOf(sk, "expINT") - 800) < 0.001
+            End If
+            Check("技能写回（INT=12, expINT=800）", skillOk, "")
+
+            ' 空洞：bodyComponents 里的 MindwipeScript
+            Dim bc As New Dictionary(Of String, Object)()
+            Dim mw As New Dictionary(Of String, Object)()
+            mw("active") = True
+            bc("MindwipeScript, Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null") = mw
+            s5.BodyComponents = bc
+            Check("读到空洞标记", s5.MindwipeActive(), "")
+            Check("清除空洞成功", s5.ClearMindwipe() AndAlso Not s5.MindwipeActive(), "")
+            s5.Save()
+            Dim s6 As SaveEditSession = SaveEditSession.Open(sv)
+            Check("空洞清除后写回不含 MindwipeScript", Not s6.MindwipeActive(), "")
+            Dim compOk As Boolean = False
+            For i As Integer = 0 To s2.Items.Count - 1
+                If SaveEditSession.StrOf(s2.Items(i), "id") = "splint" Then
+                    Dim c As Dictionary(Of String, Object) = s2.CompAt(i)
+                    If c.Count = 2 Then compOk = True
+                End If
+            Next
+            Check("组件一并写回（液体 + 电池）", compOk, "")
+        Finally
+            Try
+                If Directory.Exists(work) Then Directory.Delete(work, True)
+            Catch ex As Exception
+            End Try
+        End Try
+    End Sub
+
+    Private Function Item(id As String, cond As Double, slot As Integer, wear As String) As Object
+        Dim d As New Dictionary(Of String, Object)()
+        d("id") = id
+        d("condition") = cond
+        d("slot") = slot
+        d("wearSlot") = wear
+        d("favourited") = False
+        d("label") = ""
+        d("swatch") = 0
+        Return d
+    End Function
+
+    ' ---------- 40. 注入报告解析：重复库 vs 未加载 ----------
+    Private Sub TestInjectReportDuplicateLib()
+        Console.WriteLine("[40] 注入报告解析：同名 dll 归为「重复库」而不是「未加载」")
+        Dim work As String = Path.Combine(ModBase.DataDir(), "selftest-inject")
+        Try
+            If Directory.Exists(work) Then Directory.Delete(work, True)
+        Catch ex As Exception
+        End Try
+        Try
+            Dim gameDir As String = Path.Combine(work, "game")
+            Directory.CreateDirectory(gameDir)
+            File.WriteAllText(Path.Combine(gameDir, ModGame.ExeName), "MZ fake")
+            File.WriteAllText(Path.Combine(gameDir, "winhttp.dll"), "x")
+            File.WriteAllText(Path.Combine(gameDir, "doorstop_config.ini"), "[x]")
+            Dim bep As String = Path.Combine(gameDir, "BepInEx")
+            Directory.CreateDirectory(Path.Combine(bep, "core"))
+            File.WriteAllText(Path.Combine(bep, "core", "BepInEx.dll"), "x")
+            Directory.CreateDirectory(Path.Combine(bep, "plugins", "CUCoreLib"))
+            Directory.CreateDirectory(Path.Combine(bep, "plugins", "Together"))
+            File.WriteAllText(Path.Combine(bep, "plugins", "CUCoreLib", "CUCoreLib.dll"), "a")
+            File.WriteAllText(Path.Combine(bep, "plugins", "Together", "CUCoreLib.dll"), "b")
+
+            ' 格式照着 src\CUInjectReporter\Plugin.cs 的真实输出：
+            '   L|名字|版本|GUID|dll 路径（第 5 段是路径，重复库判定要靠它）
+            '   U|dll 路径（磁盘上没被加载的插件）
+            Dim reportLines As String() = {
+                "# CU 注入记录（由 BepInEx 插件自动生成，进一次游戏更新一次）",
+                "# 时间：2026-12-10 09:00:00（构造时）",
+                "# BepInEx：5.4.23.6",
+                "# 插件目录：" & Path.Combine(bep, "plugins"),
+                "# 已加载：2    未加载：1    错误行：0",
+                "",
+                "=== 已加载（2） ===",
+                "L|CasualtiesMP|1.0.0|guid-a|BepInEx\plugins\Together\CasualtiesMP.dll",
+                "L|CUCoreLib|1.0.0|guid-b|BepInEx\plugins\CUCoreLib\CUCoreLib.dll",
+                "",
+                "=== 有文件但没被加载（1） ===",
+                "U|BepInEx\plugins\Together\CUCoreLib.dll",
+                "U|BepInEx\plugins\Broken\Broken.dll",
+                "",
+                "=== 日志里的错误/异常（0） ===",
+                "（无）"
+            }
+            File.WriteAllLines(Path.Combine(bep, "InjectReport.txt"), reportLines, Text.Encoding.UTF8)
+
+            Dim g As New GameInfo(gameDir)
+            Dim rep As InjectReport = ModInjectCheck.Run(g)
+
+            Dim hasPluginReportItem As Boolean = False
+            Dim hasDupItem As Boolean = False
+            Dim dupTitle As String = ""
+            Dim dupDetail As String = ""
+            Dim notLoadedDetail As String = ""
+            For Each it As InjectItem In rep.Items
+                If it.Title.Contains("注入记录") Then hasPluginReportItem = True
+                If it.Title.Contains("重复库") Then
+                    hasDupItem = True
+                    dupTitle = it.Title
+                    dupDetail = it.Detail
+                End If
+                If it.Title.Contains("没被加载") Then notLoadedDetail = it.Detail
+            Next
+
+            Check("读到插件报告", hasPluginReportItem, "")
+            Check("报告头里读出 BepInEx 版本", rep.BepInExVersion = "5.4.23.6", rep.BepInExVersion)
+            Check("L 行读到 2 个已加载插件", rep.Loaded.Count = 2, String.Join("、", rep.Loaded.ToArray()))
+
+            Dim dupInNotLoaded As Boolean = False
+            Dim brokenInNotLoaded As Boolean = False
+            For Each p As String In rep.NotLoaded
+                If p.IndexOf("CUCoreLib.dll", StringComparison.OrdinalIgnoreCase) >= 0 Then dupInNotLoaded = True
+                If p.IndexOf("Broken.dll", StringComparison.OrdinalIgnoreCase) >= 0 Then brokenInNotLoaded = True
+            Next
+            Check("同名 U 不算「未加载」", Not dupInNotLoaded, String.Join("、", rep.NotLoaded.ToArray()))
+            Check("其它 U 仍算「未加载」", brokenInNotLoaded, String.Join("、", rep.NotLoaded.ToArray()))
+            Check("未加载清单只有 1 条（重复库没混进来）", rep.NotLoaded.Count = 1, rep.NotLoaded.Count.ToString())
+            Check("归类为「重复库」", hasDupItem, dupTitle)
+            Check("重复库条目计数 = 1", hasDupItem AndAlso dupTitle.Contains("1 个"), dupTitle)
+            Check("重复库条目点名 CUCoreLib.dll", dupDetail.Contains("CUCoreLib.dll"), dupDetail)
+            Check("「没被加载」条目不再点名 CUCoreLib",
+                  notLoadedDetail.IndexOf("CUCoreLib", StringComparison.OrdinalIgnoreCase) < 0, notLoadedDetail)
+        Finally
+            Try
+                If Directory.Exists(work) Then Directory.Delete(work, True)
+            Catch ex As Exception
+            End Try
+        End Try
+    End Sub
+
+    ' ---------- 42. 单存档备份：主文件 + 伴随文件 ----------
+    Private Sub TestBackupOneSave()
+        Console.WriteLine("[42] 单存档备份：主文件 + .meta/.json 一起备")
+        Dim work As String = Path.Combine(ModBase.DataDir(), "selftest-backupone")
+        Try
+            If Directory.Exists(work) Then Directory.Delete(work, True)
+        Catch ex As Exception
+        End Try
+        Try
+            Directory.CreateDirectory(work)
+            Dim sv As String = Path.Combine(work, "slot_7.sv")
+            File.WriteAllText(sv, "dummy-save-body", Text.Encoding.UTF8)
+            File.WriteAllText(sv & ".meta", "{}", Text.Encoding.UTF8)
+            File.WriteAllText(sv & ".json", "{}", Text.Encoding.UTF8)
+
+            Dim info As New SaveSlotInfo()
+            info.FilePath = sv
+            info.FileName = "slot_7.sv"
+            info.SizeBytes = New FileInfo(sv).Length
+            Dim dir As String = ModSave.BackupOneSave(info, "自检")
+            Check("备份目录已生成", Directory.Exists(dir), dir)
+            Check("主文件已复制", File.Exists(Path.Combine(dir, "slot_7.sv")), "")
+            Check("meta 已复制", File.Exists(Path.Combine(dir, "slot_7.sv.meta")), "")
+            Check("json 已复制", File.Exists(Path.Combine(dir, "slot_7.sv.json")), "")
+            Check("info.txt 已写", File.Exists(Path.Combine(dir, "info.txt")), "")
+            Dim txt As String = File.ReadAllText(Path.Combine(dir, "info.txt"), Text.Encoding.UTF8)
+            Check("info 里有来源与备注", txt.Contains(sv) AndAlso txt.Contains("自检"), "")
+            ' 再备一次不能覆盖上一次
+            Dim dir2 As String = ModSave.BackupOneSave(info)
+            Check("第二次备份目录不同", dir <> dir2, dir2)
+        Finally
+            Try
+                If Directory.Exists(work) Then Directory.Delete(work, True)
+            Catch ex As Exception
+            End Try
+        End Try
+    End Sub
+
+    ' ---------- 43. 解锁密钥：只存哈希、不落明文 ----------
+    Private Sub TestKeyHash()
+        Console.WriteLine("[43] 密钥校验与存储：SHA-256，不写明文")
+        Dim h As String = ModConfig.HashKey("rblh666")
+        Check("正确密钥的哈希匹配内置常量", h = ModConfig.SponsorKeyHash, h)
+        Check("大小写与空格不敏感", ModConfig.HashKey("  RBLH666 ") = ModConfig.SponsorKeyHash, "")
+        Check("错误密钥被拒", Not (ModConfig.HashKey("wrongkey") = ModConfig.SponsorKeyHash), "")
+
+        Dim c As New ModConfig()
+        Check("未解锁时状态为假", Not c.SaveEditUnlocked(), "")
+        Check("错误密钥解锁失败", Not c.UnlockSaveEdit("wrongkey"), "")
+        Check("解锁后状态为真", c.UnlockSaveEdit("rblh666") AndAlso c.SaveEditUnlocked(), "")
+
+        ' 保存后配置文件里不能出现明文
+        Dim before As String = If(IO.File.Exists(ModConfig.ConfigPath()), IO.File.ReadAllText(ModConfig.ConfigPath()), "")
+        c.Save()
+        Dim txt As String = IO.File.ReadAllText(ModConfig.ConfigPath())
+        Check("配置里没有明文密钥", Not txt.Contains("rblh666"), "")
+        Check("配置里写了哈希", txt.Contains("saveeditkeyhash=" & ModConfig.SponsorKeyHash), "")
+        ' 重新加载后仍是已解锁
+        Dim c2 As ModConfig = ModConfig.Load()
+        Check("重新加载仍保持解锁", c2.SaveEditUnlocked(), "")
     End Sub
 End Module

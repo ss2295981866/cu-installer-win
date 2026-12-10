@@ -1,0 +1,15 @@
+0	头部	Head
+1	胸部	Thorax
+2	腹部	Abdomen
+3	右上臂	ArmR
+4	右前臂	ArmR (1)
+5	右手	ArmR (2)
+6	左上臂	ArmL
+7	左前臂	ForearmL
+8	左手	HandL
+9	右大腿	ThighR
+10	右小腿	CrusR
+11	右脚	FootR
+12	左大腿	ThighR (1)
+13	左小腿	CrusR (1)
+14	左脚	FootR (1)

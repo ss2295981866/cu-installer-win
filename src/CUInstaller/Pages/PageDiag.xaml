@@ -1,0 +1,41 @@
+﻿<c:PageBase x:Class="PageDiag"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:CU">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <c:MyCard Grid.Row="0" Margin="0,0,0,10">
+            <StackPanel>
+                <TextBlock Text="模组注入检查" Style="{StaticResource TxtH2}" />
+                <TextBlock Style="{StaticResource TxtSub}" Margin="0,6,0,0" TextWrapping="Wrap"
+                           Text="玩游戏时 BepInEx 会把「加载了哪些插件」写进 BepInEx\LogOutput.log。这里直接读那份日志，告诉你哪些模组真的进去了、哪些没进去、错在哪。" />
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                    <Button Content="开始检查" Style="{StaticResource BtnNormal}" Click="BtnCheck_Click" />
+                    <Button Content="打开 BepInEx 日志" Style="{StaticResource BtnGhost}" Margin="8,0,0,0" Click="BtnOpenLog_Click" />
+                    <Button Content="复制报告" Style="{StaticResource BtnGhost}" Margin="8,0,0,0" Click="BtnCopy_Click" />
+                    <Button Content="安装记录插件" Style="{StaticResource BtnGhost}" Margin="8,0,0,0" Click="BtnInstallReporter_Click" />
+                    <Button Content="打开插件目录" Style="{StaticResource BtnGhost}" Margin="8,0,0,0" Click="BtnOpenPlugins_Click" />
+                </StackPanel>
+            </StackPanel>
+        </c:MyCard>
+
+        <TextBlock x:Name="LabSummary" Grid.Row="1" Style="{StaticResource TxtSub}" Margin="0,0,0,8" TextWrapping="Wrap" />
+
+        <Grid Grid.Row="2">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="ListResult" />
+            </ScrollViewer>
+            <StackPanel x:Name="PanelEmpty" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <TextBlock Text="点「开始检查」看模组到底有没有生效" FontSize="13" HorizontalAlignment="Center"
+                           Foreground="{DynamicResource BrushSub}" />
+                <TextBlock Text="建议先进一次游戏再检查，日志才是这次的记录" FontSize="11" Margin="0,6,0,0"
+                           HorizontalAlignment="Center" Foreground="{DynamicResource BrushSub}" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</c:PageBase>

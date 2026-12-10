@@ -67,70 +67,13 @@ Public Module ModNexus
 
     Public Const GameDomain As String = "scavprototype"
     Public Const ApiBase As String = "https://api.nexusmods.com/v1"
-    Public Const KeyPageUrl As String = "https://www.nexusmods.com/users/myaccount?tab=api"
     Public Const SiteGameUrl As String = "https://www.nexusmods.com/games/scavprototype"
 
-    Private Const KeyFileName As String = "nexus.key"
 
     Private _client As HttpClient
     Private ReadOnly _clientLock As New Object()
 
     ' ---------------- API Key（DPAPI 加密存本机） ----------------
-
-    Private Function KeyFile() As String
-        Return Path.Combine(ModBase.DataDir(), KeyFileName)
-    End Function
-
-    Public Function HasKey() As Boolean
-        Return LoadKey().Length > 0
-    End Function
-
-    Public Function LoadKey() As String
-        Try
-            Dim f As String = KeyFile()
-            If Not File.Exists(f) Then Return ""
-            Dim raw As Byte() = File.ReadAllBytes(f)
-            If raw.Length = 0 Then Return ""
-            Dim plain As Byte()
-            Try
-                plain = ProtectedData.Unprotect(raw, Nothing, DataProtectionScope.CurrentUser)
-            Catch ex As Exception
-                ' 旧格式 / DPAPI 失效：按普通 UTF-8 读
-                plain = raw
-            End Try
-            Return Encoding.UTF8.GetString(plain).Trim()
-        Catch ex As Exception
-            ModBase.LogWarn("读取 Nexus API Key 失败：" & ex.Message)
-            Return ""
-        End Try
-    End Function
-
-    Public Sub SaveKey(key As String)
-        Dim k As String = If(key, "").Trim()
-        If k.Length = 0 Then
-            ClearKey()
-            Return
-        End If
-        Dim plain As Byte() = Encoding.UTF8.GetBytes(k)
-        Dim data As Byte()
-        Try
-            data = ProtectedData.Protect(plain, Nothing, DataProtectionScope.CurrentUser)
-        Catch ex As Exception
-            ModBase.LogWarn("DPAPI 加密失败，改为明文存储：" & ex.Message)
-            data = plain
-        End Try
-        File.WriteAllBytes(KeyFile(), data)
-        ModBase.LogInfo("已保存 Nexus API Key（仅存本机）")
-    End Sub
-
-    Public Sub ClearKey()
-        Try
-            Dim f As String = KeyFile()
-            If File.Exists(f) Then File.Delete(f)
-        Catch ex As Exception
-            ModBase.LogWarn("删除 Nexus API Key 失败：" & ex.Message)
-        End Try
-    End Sub
 
     ' ---------------- HTTP ----------------
 
@@ -149,27 +92,6 @@ Public Module ModNexus
             End If
             Return _client
         End SyncLock
-    End Function
-
-    Private Function ApiGet(relativePath As String) As String
-        Dim key As String = LoadKey()
-        If key.Length = 0 Then Throw New NexusException("还没有填写 Nexus API Key", 0)
-        Try
-            Using req As New HttpRequestMessage(HttpMethod.Get, ApiBase & relativePath)
-                req.Headers.Add("apikey", key)
-                req.Headers.Add("Accept", "application/json")
-                Using resp As HttpResponseMessage = Client().SendAsync(req).GetAwaiter().GetResult()
-                    Dim body As String = resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
-                    If resp.IsSuccessStatusCode Then Return body
-                    Throw MakeApiError(CInt(resp.StatusCode), body)
-                End Using
-            End Using
-        Catch ex As NexusException
-            Throw
-        Catch ex As Exception
-            ModBase.LogWarn("Nexus 请求失败 " & relativePath & "：" & ex.ToString())
-            Throw New NexusException("连不上 Nexus（检查网络或代理）：" & ex.Message, 0)
-        End Try
     End Function
 
     Private Function MakeApiError(status As Integer, body As String) As NexusException
@@ -199,6 +121,11 @@ Public Module ModNexus
     End Function
 
     ' ---------------- 列表 / 文件 / 下载 ----------------
+
+    '' <summary>API Key 支持已移除；这些 v1 接口不再可用。</summary>
+    Private Function ApiGet(relativePath As String) As String
+        Throw New NexusException("已移除 Nexus API Key 支持，请用网页下载", 400)
+    End Function
 
     Public Function SortPath(sort As NexusSort) As String
         Select Case sort
@@ -377,6 +304,12 @@ Public Module ModNexus
         If TypeOf v Is Boolean Then Return CBool(v)
         Dim s As String = Convert.ToString(v).Trim().ToLowerInvariant()
         Return s = "true" OrElse s = "1" OrElse s = "yes"
+    End Function
+
+    '' <summary>模组的「Files」页地址（直接定位到文件列表）。</summary>
+    Public Function FilesTabUrl(modId As String) As String
+        ' 注意：模组页是 /<域名>/mods/<id>，不是 SiteGameUrl（那个是游戏列表页）
+        Return PageUrl(modId) & "?tab=files"
     End Function
 
 End Module

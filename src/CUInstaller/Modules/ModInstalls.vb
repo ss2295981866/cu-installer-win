@@ -14,6 +14,11 @@ Public Class ModInstallRef
     Public Property InstalledAt As String = ""
     ''' <summary>用户主动「跳过此版本」时记下的版本号。</summary>
     Public Property SkipVersion As String = ""
+    ''' <summary>
+    ''' 本次安装实际写过的文件（相对游戏根目录，分号分隔）。
+    ''' 平铺安装时 Target 是 plugins 根，只有这个字段能说清「这个模组到底占了哪些文件」。
+    ''' </summary>
+    Public Property Files As String = ""
 End Class
 
 ''' <summary>
@@ -49,6 +54,7 @@ Public Module ModInstalls
                 If parts.Length > 6 Then r.Target = parts(6).Trim()
                 If parts.Length > 7 Then r.InstalledAt = parts(7).Trim()
                 If parts.Length > 8 Then r.SkipVersion = parts(8).Trim()
+                If parts.Length > 9 Then r.Files = parts(9).Trim()
                 If r.Id.Length > 0 Then list.Add(r)
             Next
         Catch ex As Exception
@@ -61,12 +67,12 @@ Public Module ModInstalls
         Try
             Dim sb As New Text.StringBuilder()
             sb.AppendLine("# CU Installer 安装记录（每行一条，制表符分隔）")
-            sb.AppendLine("# id	source	name	version	sha256	kind	target	installedAt	skipVersion")
+            sb.AppendLine("# id	source	name	version	sha256	kind	target	installedAt	skipVersion	files")
             For Each r As ModInstallRef In refs
                 If r Is Nothing OrElse String.IsNullOrWhiteSpace(r.Id) Then Continue For
                 sb.AppendLine(String.Join(ChrW(9).ToString(), New String() {
                     Clean(r.Id), Clean(r.Source), Clean(r.Name), Clean(r.Version), Clean(r.Sha256),
-                    Clean(r.Kind), Clean(r.Target), Clean(r.InstalledAt), Clean(r.SkipVersion)}))
+                    Clean(r.Kind), Clean(r.Target), Clean(r.InstalledAt), Clean(r.SkipVersion), Clean(r.Files)}))
             Next
             Directory.CreateDirectory(ModBase.DataDir())
             File.WriteAllText(LedgerPath(), sb.ToString(), New Text.UTF8Encoding(False))
@@ -98,6 +104,117 @@ Public Module ModInstalls
             If String.Equals(r.Id, id, StringComparison.OrdinalIgnoreCase) Then Return r
         Next
         Return Nothing
+    End Function
+
+    ''' <summary>这条记录的 Target 是不是 plugins 根本身（平铺安装）。</summary>
+    Public Function TargetIsPluginsRoot(target As String) As Boolean
+        Try
+            If String.IsNullOrEmpty(target) Then Return False
+            Dim g As GameInfo = ModMain.Game
+            If g Is Nothing OrElse Not g.HasDir Then Return False
+            Dim a As String = IO.Path.GetFullPath(target).TrimEnd(IO.Path.DirectorySeparatorChar)
+            Dim b As String = IO.Path.GetFullPath(g.PluginsDir).TrimEnd(IO.Path.DirectorySeparatorChar)
+            Return String.Equals(a, b, StringComparison.OrdinalIgnoreCase)
+        Catch ex As Exception
+            Return False
+        End Try
+    End Function
+
+    ''' <summary>这条记录实际写过的文件（绝对路径）。</summary>
+    Public Function OwnedPaths(r As ModInstallRef) As List(Of String)
+        Dim list As New List(Of String)()
+        Try
+            If r Is Nothing OrElse String.IsNullOrEmpty(r.Files) Then Return list
+            Dim g As GameInfo = ModMain.Game
+            If g Is Nothing OrElse Not g.HasDir Then Return list
+            For Each rel As String In r.Files.Split(CChar(";"))
+                Dim t As String = If(rel, "").Trim()
+                If t.Length = 0 Then Continue For
+                Try
+                    list.Add(IO.Path.GetFullPath(IO.Path.Combine(g.Dir, t)))
+                Catch ex As Exception
+                End Try
+            Next
+        Catch ex As Exception
+        End Try
+        Return list
+    End Function
+
+    ''' <summary>把一批文件（绝对路径）并进台账的 files 串，自动去重。</summary>
+    Public Function AppendFiles(current As String, added As List(Of String)) As String
+        Try
+            Dim g As GameInfo = ModMain.Game
+            If g Is Nothing OrElse Not g.HasDir Then Return If(current, "")
+            Dim set_ As New List(Of String)()
+            Dim seen As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+            Dim rootFull As String = IO.Path.GetFullPath(g.Dir).TrimEnd(IO.Path.DirectorySeparatorChar)
+            If Not String.IsNullOrEmpty(current) Then
+                For Each rel As String In current.Split(CChar(";"))
+                    Dim t As String = If(rel, "").Trim()
+                    If t.Length > 0 AndAlso seen.Add(t) Then set_.Add(t)
+                Next
+            End If
+            If added IsNot Nothing Then
+                For Each p As String In added
+                    Try
+                        Dim full As String = IO.Path.GetFullPath(p)
+                        If full.StartsWith(rootFull & IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) Then
+                            Dim rel2 As String = full.Substring(rootFull.Length + 1)
+                            If seen.Add(rel2) Then set_.Add(rel2)
+                        End If
+                    Catch ex As Exception
+                    End Try
+                Next
+            End If
+            Return String.Join(";", set_.ToArray())
+        Catch ex As Exception
+            Return If(current, "")
+        End Try
+    End Function
+
+    ''' <summary>
+    ''' 只删这条记录自己写过的文件（平铺安装卸载用）。
+    ''' 删完把 plugins 下因此变空的子目录收掉，绝不动别的模组。
+    ''' </summary>
+    Public Function DeleteOwnedFiles(r As ModInstallRef) As Integer
+        Dim n As Integer = 0
+        Try
+            Dim g As GameInfo = ModMain.Game
+            If g Is Nothing OrElse Not g.HasDir Then Return 0
+            Dim dirs As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+            For Each p As String In OwnedPaths(r)
+                Try
+                    If IO.File.Exists(p) Then
+                        IO.File.Delete(p)
+                        n += 1
+                    End If
+                    Dim d As String = IO.Path.GetDirectoryName(p)
+                    If d IsNot Nothing AndAlso d.Length > 0 Then dirs.Add(d)
+                Catch ex As Exception
+                    ModBase.LogWarn("删除失败（可能游戏正在运行）：" & p)
+                End Try
+            Next
+            ' 自底向上收空目录，但只收 plugins 以下的
+            For Each d As String In dirs
+                Try
+                    Dim cur As String = d
+                    While Not String.IsNullOrEmpty(cur) AndAlso
+                          cur.Length > g.PluginsDir.Length AndAlso
+                          cur.StartsWith(g.PluginsDir, StringComparison.OrdinalIgnoreCase)
+                        If IO.Directory.Exists(cur) AndAlso IO.Directory.GetFileSystemEntries(cur).Length = 0 Then
+                            IO.Directory.Delete(cur, False)
+                            cur = IO.Path.GetDirectoryName(cur)
+                        Else
+                            Exit While
+                        End If
+                    End While
+                Catch ex As Exception
+                End Try
+            Next
+        Catch ex As Exception
+            ModBase.LogWarn("清理平铺模组文件失败：" & ex.Message)
+        End Try
+        Return n
     End Function
 
     ''' <summary>记下「跳过这个版本」。</summary>

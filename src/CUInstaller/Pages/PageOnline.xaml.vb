@@ -1,3 +1,4 @@
+Imports System.Windows.Input
 Imports System.IO
 Imports System.Windows
 Imports System.Windows.Controls
@@ -7,10 +8,16 @@ Public Class PageOnline
 
     Private _source As OnlineSource = OnlineSource.Community
     Private _sortIndex As Integer = 0
+    ' 累积见过的分类：N 网没分类列表接口，只能边翻页边收集
+    Private _seenCats As New List(Of String)()
+    Private _catsFetched As Boolean = False
     Private _keyword As String = ""
     Private _nextPage As Integer = 1
     Private _total As Integer = 0
     Private _complete As Boolean = True
+    '' <summary>当前页码（1 起）。翻页时整页替换，不再累加。</summary>
+    Private _pageNo As Integer = 1
+    Private Const PageSize As Integer = 20
     Private _mods As New List(Of OnlineMod)()
     Private _busy As Boolean = False
     Private _loadedOnce As Boolean = False
@@ -20,6 +27,8 @@ Public Class PageOnline
     Private _fInstall As String = ""
     ''' <summary>状态行基础文案（筛选后要追加计数）。</summary>
     Private _statusText As String = ""
+    ''' <summary>正在下载/安装的模组 id（列表里把那一行显示成「安装中」）。</summary>
+    Private _installingId As String = ""
 
     Public Overrides ReadOnly Property Title As String
         Get
@@ -47,13 +56,6 @@ Public Class PageOnline
             ShowEmpty("若白模组网暂时不可用",
                       "「社区索引」是站长自己维护的一份 JSON 清单（谁都能投稿）：把地址填到「设置 → 社区索引」，" & vbCrLf &
                       "这里就能列出社区收录的模组并直接安装。协议见仓库里的 docs社区索引协议.md。")
-            Return
-        End If
-        If ModOnline.NeedsKey(_source) AndAlso Not ModNexus.HasKey() Then
-            ShowEmpty("Nexus 需要先填 API Key（免费注册即可）",
-                      "N 网上的模组比 GameBanana（目前 7 个）多得多，但浏览必须带 API Key：" & vbCrLf &
-                      "Nexus 账号页 → API Access → 生成 Personal API Key，粘到上面保存。" & vbCrLf &
-                      "不想折腾 Key 就直接用左边的 GameBanana，免账号、能直连下载。")
             Return
         End If
         If Not _loadedOnce AndAlso Not _busy Then LoadPage(True)
@@ -100,7 +102,6 @@ Public Class PageOnline
             BtnSrcNexus.Style = CType(Application.Current.Resources(If(_source = OnlineSource.Nexus, "BtnSmall", "BtnGhost")), Style)
             BtnSrcCommunity.Style = CType(Application.Current.Resources(If(_source = OnlineSource.Community, "BtnSmall", "BtnGhost")), Style)
             UpdateSubmitVisibility()
-            CardKey.Visibility = If(ModOnline.NeedsKey(_source), Visibility.Visible, Visibility.Collapsed)
             Select Case _source
                 Case OnlineSource.Nexus
                     BtnSite.Content = "打开 N 网"
@@ -111,7 +112,6 @@ Public Class PageOnline
             End Select
         Catch ex As Exception
         End Try
-        UpdateKeyState()
     End Sub
 
     ''' <summary>投稿入口：索引里给了 submit_url 才显示（社区索引加载完后才知道，所以要重算）。</summary>
@@ -124,18 +124,6 @@ Public Class PageOnline
         End Try
     End Sub
 
-    Private Sub UpdateKeyState()
-        If LabKeyState Is Nothing Then Return
-        If ModNexus.HasKey() Then
-            LabKeyState.Text = "已保存 API Key（仅本机，加密存放）"
-            LabKeyState.Foreground = Res("BrushOk")
-            TxtKey.Password = ""
-        Else
-            LabKeyState.Text = "还没有设置 API Key —— Nexus 账号页 → API Access 生成一个，粘贴到右边"
-            LabKeyState.Foreground = Res("BrushWarn")
-        End If
-    End Sub
-
     Private Sub UpdateSearchHint()
         If LabSearchHint Is Nothing Then Return
         LabSearchHint.Visibility = If(String.IsNullOrEmpty(TxtSearch.Text), Visibility.Visible, Visibility.Collapsed)
@@ -143,6 +131,11 @@ Public Class PageOnline
 
     Private Sub UpdateSortButtons()
         Try
+            ' 排序按钮文案按来源变化：Nexus 用「下载最多 / 点赞最多 / 最近更新」
+            If BtnTrending IsNot Nothing Then
+                BtnTrending.Content = If(_source = OnlineSource.Nexus, "点赞最多", "热门")
+                BtnLatest.Content = If(_source = OnlineSource.Nexus, "下载最多", "最新发布")
+            End If
             BtnLatest.Style = CType(Application.Current.Resources(If(_sortIndex = 0, "BtnSmall", "BtnGhost")), Style)
             BtnTrending.Style = CType(Application.Current.Resources(If(_sortIndex = 1, "BtnSmall", "BtnGhost")), Style)
             BtnUpdated.Style = CType(Application.Current.Resources(If(_sortIndex = 2, "BtnSmall", "BtnGhost")), Style)
@@ -158,8 +151,6 @@ Public Class PageOnline
                BtnUpdated.IsEnabled = Not busy
                BtnReload.IsEnabled = Not busy
                BtnSearch.IsEnabled = Not busy
-               BtnSaveKey.IsEnabled = Not busy
-               BtnClearKey.IsEnabled = Not busy
                BtnSrcBanana.IsEnabled = Not busy
                   BtnSrcNexus.IsEnabled = Not busy
                BtnSrcCommunity.IsEnabled = Not busy
@@ -188,20 +179,19 @@ Public Class PageOnline
     Private Sub LoadPage(reset As Boolean)
         If _busy Then Return
         If reset Then
-            _nextPage = 1
+            _pageNo = 1
             _total = 0
             _complete = True
             _mods.Clear()
+            _seenCats.Clear()
         End If
-        If ModOnline.NeedsKey(_source) AndAlso Not ModNexus.HasKey() Then
-            ShowEmpty("先填 Nexus API Key", "点「怎么获取 Key」查看步骤。")
-            Return
-        End If
+
 
         SetBusy(True)
         Dim src As OnlineSource = _source
         Dim sortIdx As Integer = _sortIndex
-        Dim page As Integer = _nextPage
+        Dim page As Integer = _pageNo
+
         Dim kw As String = _keyword
         If kw.Length >= 2 AndAlso src = OnlineSource.GameBanana Then
             SetStatus("正在 GameBanana 搜索「" & kw & "」…")
@@ -212,21 +202,19 @@ Public Class PageOnline
         Task.Run(Sub()
                      Try
                          Dim result As OnlinePage
-                         If kw.Length >= 2 AndAlso src = OnlineSource.GameBanana Then
+                         If src = OnlineSource.Nexus Then
+                             ' Nexus 浏览统一走公开 GraphQL：v1 列表接口一次只给 10 条，还不支持分页和搜索
+                             result = ModNexusGql.FetchPage(sortIdx, page, kw)
+                         ElseIf kw.Length >= 2 AndAlso src = OnlineSource.GameBanana Then
                              result = ModOnline.SearchPage(src, kw, page)
                          Else
                              result = ModOnline.FetchPage(src, sortIdx, page)
                          End If
                          Ui(Sub()
-                                If page = 1 Then
-                _mods = result.Items
-                If _source = OnlineSource.Community Then ApplyHotAsync()
-            Else
-                _mods.AddRange(result.Items)
-            End If
+                                _mods = result.Items
+                                If _source = OnlineSource.Community AndAlso page = 1 Then ApplyHotAsync()
                                 _total = result.Total
                                 _complete = If(result.Items.Count = 0, True, result.Complete)
-                                _nextPage = page + 1
                                 _loadedOnce = True
                                 BuildRows()
                                 SetStatus(StatusText(src, kw, result), If(result.Items.Count = 0, "warn", "ok"))
@@ -269,9 +257,9 @@ Public Class PageOnline
         End If
         Dim tail As String
         If src = OnlineSource.Nexus Then
-            tail = "共 " & _total & " 个（Nexus 接口一次只给最近一批，找更多用「打开 N 网」）"
+            tail = "共 " & _total & " 个 · 第 " & _pageNo & " / " & PageCount() & " 页 · 本页 " & _mods.Count & " 个"
         Else
-            tail = "共 " & _total & " 个，已显示 " & _mods.Count & " 个" & If(_complete, "（已全部加载）", "（可继续加载）")
+            tail = "共 " & _total & " 个 · 第 " & _pageNo & " / " & PageCount() & " 页 · 本页 " & _mods.Count & " 个"
         End If
         If result.Items.Count = 0 AndAlso kw.Length >= 2 Then
             Return head & "没有找到匹配的模组"
@@ -331,6 +319,30 @@ Public Class PageOnline
         Return baseText & "　·　筛选后 " & shown & " / " & total
     End Function
 
+    ''' <summary>N 网分类名转中文（只影响显示，筛选仍用原值）。</summary>
+    Private Function CatText(cat As String) As String
+        Select Case If(cat, "").Trim().ToLowerInvariant()
+            Case "miscellaneous" : Return "杂项"
+            Case "utilities" : Return "工具"
+            Case "audio" : Return "音效"
+            Case "gameplay" : Return "玩法"
+            Case "models and textures" : Return "模型与贴图"
+            Case "user interface" : Return "界面"
+            Case "visuals and graphics" : Return "画面"
+            Case "weapons" : Return "武器"
+            Case "armour" : Return "护甲"
+            Case "items" : Return "物品"
+            Case "environment" : Return "环境"
+            Case "balance" : Return "平衡"
+            Case "bug fixes" : Return "修复"
+            Case "cheats" : Return "作弊"
+            Case "buildings" : Return "建筑"
+            Case "locales" : Return "语言"
+            Case "maps" : Return "地图"
+            Case "quests and adventures" : Return "任务"
+            Case Else : Return cat
+        End Select
+    End Function
     Private Function HasFilter() As Boolean
         Return _fCompat.Length > 0 OrElse _fCategory.Length > 0 OrElse _fInstall.Length > 0
     End Function
@@ -350,22 +362,31 @@ Public Class PageOnline
         If FilterBar Is Nothing Then Return
         FilterBar.Children.Clear()
         Dim isCommunity As Boolean = (_source = OnlineSource.Community)
-        If Not isCommunity Then Return
+        Dim isNexus As Boolean = (_source = OnlineSource.Nexus)
+        If Not isCommunity AndAlso Not isNexus Then Return
 
-        ' 兼容性
-        AddFilterGroup(FilterBar, "兼容", _fCompat, New String() {"", "release", "demo", "unknown"},
-                       Function(v As String) As String
-                           Select Case v
-                               Case "" : Return "全部"
-                               Case "release" : Return "正式版"
-                               Case "demo" : Return "试玩版"
-                               Case Else : Return "待确认"
-                           End Select
-                       End Function,
-                       Sub(v As String)
-                           _fCompat = v
-                           BuildRows()
-                       End Sub)
+        If isNexus Then
+            ' Nexus 没有兼容标记与安装台账，清掉不适用的筛选项
+            _fCompat = ""
+            _fInstall = ""
+        End If
+
+        ' 兼容性（只有社区索引有）
+        If isCommunity Then
+            AddFilterGroup(FilterBar, "兼容", _fCompat, New String() {"", "release", "demo", "unknown"},
+                           Function(v As String) As String
+                               Select Case v
+                                   Case "" : Return "全部"
+                                   Case "release" : Return "正式版"
+                                   Case "demo" : Return "试玩版"
+                                   Case Else : Return "待确认"
+                               End Select
+                           End Function,
+                           Sub(v As String)
+                               _fCompat = v
+                               BuildRows()
+                           End Sub)
+        End If
 
         ' 分类（只列当前列表里出现过的）
         Dim cats As New List(Of String)()
@@ -379,26 +400,28 @@ Public Class PageOnline
         AddFilterGroup(FilterBar, "分类", _fCategory, catValues.ToArray(),
                        Function(v As String) As String
                            If v.Length = 0 Then Return "全部"
-                           Return v
+                           Return CatText(v)
                        End Function,
                        Sub(v As String)
                            _fCategory = v
                            BuildRows()
                        End Sub)
 
-        ' 安装状态
-        AddFilterGroup(FilterBar, "安装", _fInstall, New String() {"", "installed", "notinstalled"},
-                       Function(v As String) As String
-                           Select Case v
-                               Case "" : Return "全部"
-                               Case "installed" : Return "已安装"
-                               Case Else : Return "未安装"
-                           End Select
-                       End Function,
-                       Sub(v As String)
-                           _fInstall = v
-                           BuildRows()
-                       End Sub)
+        ' 安装状态（只有社区索引有台账）
+        If isCommunity Then
+            AddFilterGroup(FilterBar, "安装", _fInstall, New String() {"", "installed", "notinstalled"},
+                           Function(v As String) As String
+                               Select Case v
+                                   Case "" : Return "全部"
+                                   Case "installed" : Return "已安装"
+                                   Case Else : Return "未安装"
+                               End Select
+                           End Function,
+                           Sub(v As String)
+                               _fInstall = v
+                               BuildRows()
+                           End Sub)
+        End If
     End Sub
 
     Private Sub AddFilterGroup(parent As StackPanel, label As String, current As String,
@@ -433,7 +456,43 @@ Public Class PageOnline
         If ListMods Is Nothing Then Return
         UpdateSubmitVisibility()
         ReloadInstalled()
+        For Each mc As OnlineMod In _mods
+            If Not String.IsNullOrEmpty(mc.Category) AndAlso Not _seenCats.Contains(mc.Category) Then _seenCats.Add(mc.Category)
+        Next
+
+
+        ' 预取全部模组：后台把 793 个都过一遍，拿到完整分类再重建筛选条
+        If _source = OnlineSource.Nexus AndAlso Not _catsFetched AndAlso _mods IsNot Nothing AndAlso _mods.Count > 0 Then
+            _catsFetched = True
+            SetStatus("正在预取全部分类（约 20 页，首次稍慢）…", "info")
+            Task.Run(Sub()
+                         Try
+                             Dim all As List(Of String) = ModNexusGql.FetchAllCategories()
+                             Ui(Sub()
+                                    For Each c As String In all
+                                        If Not _seenCats.Contains(c) Then _seenCats.Add(c)
+                                    Next
+                                    ModBase.LogInfo("分类预取完成：" & _seenCats.Count & " 个 -> " & String.Join("/", _seenCats))
+                                    BuildFilterBar()
+                                    BuildRows()
+                                End Sub)
+                         Catch ex As Exception
+                             ModBase.LogWarn("分类预取失败：" & ex.Message)
+                         End Try
+                     End Sub)
+        End If
         BuildFilterBar()
+        If BtnTrending IsNot Nothing Then
+            If _source = OnlineSource.Nexus Then
+                BtnLatest.Content = "下载最多"
+                BtnTrending.Content = "点赞最多"
+                BtnUpdated.Content = "最近更新"
+            Else
+                BtnLatest.Content = "最新发布"
+                BtnTrending.Content = "热门"
+                BtnUpdated.Content = "最近更新"
+            End If
+        End If
         ListMods.Children.Clear()
         Dim kw As String = If(TxtSearch Is Nothing, "", TxtSearch.Text).Trim().ToLowerInvariant()
         Dim shown As Integer = 0
@@ -451,21 +510,8 @@ Public Class PageOnline
             shown += 1
         Next
 
-        ' 列表底部：要么给「加载更多」，要么明确写「已经到底了」
-        If _mods.Count > 0 Then
-            If Not _complete Then
-                Dim more As New Button()
-                more.Content = "加载更多（已显示 " & _mods.Count & " / " & _total & "）"
-                more.Style = CType(Application.Current.Resources("BtnNormal"), Style)
-                more.HorizontalAlignment = HorizontalAlignment.Center
-                more.Margin = New Thickness(0, 4, 0, 8)
-                more.MinWidth = 220
-                AddHandler more.Click, Sub(s As Object, e As RoutedEventArgs) LoadPage(False)
-                ListMods.Children.Add(more)
-            Else
-                ListMods.Children.Add(BuildEndOfList())
-            End If
-        End If
+        ' 列表底部：翻页条（上一页 / 第 N 页 / 下一页）
+        If _mods.Count > 0 Then ListMods.Children.Add(BuildPager())
 
         If LabStatus IsNot Nothing Then LabStatus.Text = FilteredStatus(_statusText)
 
@@ -479,6 +525,98 @@ Public Class PageOnline
     End Sub
 
     ''' <summary>列表到底了：说清楚「没有下一页」，并给出到网站核对的入口。</summary>
+    ''' <summary>翻页条：上一页 / 第 N 页 / 下一页；只有一页时退回「到底了」。</summary>
+    Private Function BuildPager() As FrameworkElement
+        Dim pages As Integer = PageCount()
+        If pages <= 1 Then Return BuildEndOfList()
+
+        Dim panel As New StackPanel()
+        panel.Orientation = Orientation.Horizontal
+        panel.HorizontalAlignment = HorizontalAlignment.Center
+        panel.Margin = New Thickness(0, 6, 0, 10)
+
+        Dim prevBtn As New Button()
+        prevBtn.Content = "上一页"
+        prevBtn.Style = CType(Application.Current.Resources("BtnGhost"), Style)
+        prevBtn.MinWidth = 88
+        prevBtn.IsEnabled = _pageNo > 1
+        AddHandler prevBtn.Click, Sub(s As Object, e As RoutedEventArgs) GoPage(_pageNo - 1)
+        panel.Children.Add(prevBtn)
+
+        Dim lab As New TextBlock()
+        lab.Text = "第 " & _pageNo & " / " & pages & " 页　共 " & _total & " 个"
+        lab.FontSize = 12
+        lab.VerticalAlignment = VerticalAlignment.Center
+        lab.Margin = New Thickness(14, 0, 14, 0)
+        lab.SetResourceReference(TextBlock.ForegroundProperty, "BrushSub")
+        panel.Children.Add(lab)
+
+        Dim jumpAsm As New TextBox()
+        jumpAsm.Style = CType(Application.Current.Resources("InputBox"), Style)
+        jumpAsm.Width = 54
+        jumpAsm.Height = 30
+        jumpAsm.Margin = New Thickness(12, 0, 6, 0)
+        jumpAsm.VerticalContentAlignment = VerticalAlignment.Center
+        jumpAsm.TextAlignment = TextAlignment.Center
+        jumpAsm.Text = CStr(_pageNo)
+        jumpAsm.ToolTip = "输入页码后点跳转，回车也行"
+        AddHandler jumpAsm.PreviewMouseLeftButtonDown, Sub(s As Object, e As MouseButtonEventArgs)
+                                                          jumpAsm.SelectAll()
+                                                      End Sub
+        AddHandler jumpAsm.KeyDown, Sub(s As Object, e As KeyEventArgs)
+                                        If e.Key = Key.Enter Then
+                                            e.Handled = True
+                                            JumpToPage(jumpAsm.Text)
+                                        End If
+                                    End Sub
+        panel.Children.Add(jumpAsm)
+
+        Dim goBtn As New Button()
+        goBtn.Content = "跳转"
+        goBtn.Style = CType(Application.Current.Resources("BtnGhost"), Style)
+        goBtn.MinWidth = 60
+        goBtn.Margin = New Thickness(0, 0, 14, 0)
+        AddHandler goBtn.Click, Sub(s As Object, e As RoutedEventArgs) JumpToPage(jumpAsm.Text)
+        panel.Children.Add(goBtn)
+
+        Dim nextBtn As New Button()
+        nextBtn.Content = "下一页"
+        nextBtn.Style = CType(Application.Current.Resources("BtnGhost"), Style)
+        nextBtn.MinWidth = 88
+        nextBtn.IsEnabled = _pageNo < pages
+        AddHandler nextBtn.Click, Sub(s As Object, e As RoutedEventArgs) GoPage(_pageNo + 1)
+        panel.Children.Add(nextBtn)
+        Return panel
+    End Function
+
+    Private Function PageCount() As Integer
+        If _total <= 0 Then Return If(_complete, 1, _pageNo + 1)
+        Return Math.Max(1, CInt(Math.Ceiling(_total / CDbl(PageSize))))
+    End Function
+
+    ''' <summary>跳到指定页（输入框回车或点「跳转」）。</summary>
+    Private Sub JumpToPage(text As String)
+        Dim n As Integer = 0
+        Dim s As String = If(text, "").Trim()
+        If s.Length = 0 OrElse Not Integer.TryParse(s, n) Then
+            MyHint.Show("页码要填数字", "warn")
+            Return
+        End If
+        Dim pages As Integer = PageCount()
+        If n < 1 OrElse n > pages Then
+            MyHint.Show("只有 1 ~ " & pages & " 页", "warn")
+            Return
+        End If
+        GoPage(n)
+    End Sub
+    Private Sub GoPage(target As Integer)
+        Dim pages As Integer = PageCount()
+        Dim n As Integer = Math.Max(1, Math.Min(target, pages))
+        If n = _pageNo Then Return
+        _pageNo = n
+        _loadedOnce = False
+        LoadPage(False)
+    End Sub
     Private Function BuildEndOfList() As FrameworkElement
         Dim panel As New StackPanel()
         panel.Orientation = Orientation.Horizontal
@@ -490,7 +628,7 @@ Public Class PageOnline
         If _keyword.Length >= 2 AndAlso _source = OnlineSource.GameBanana Then
             line.Text = "搜索「" & _keyword & "」已经到底了 · 共 " & _mods.Count & " 个"
         ElseIf _source = OnlineSource.Nexus Then
-            line.Text = "已显示 " & _mods.Count & " 个（Nexus 接口一次只给最近一批，更多请到网站搜）"
+            line.Text = "已显示 " & _mods.Count & " 个" & If(_complete, "", "（点下面的「加载更多」继续，或直接搜索）")
         ElseIf _source = OnlineSource.GitHub Then
             line.Text = "已经到底了 · 仓库库共 " & _total & " 个（GitHub 搜索按最近更新排序，可换关键词）"
         ElseIf _source = OnlineSource.Community Then
@@ -560,6 +698,12 @@ Public Class PageOnline
         If m.Adult Then titleRow.Children.Add(MakeChip("成人内容", "BrushWarn"))
         If Not m.HasFiles Then titleRow.Children.Add(MakeChip("无文件", "BrushSub"))
         AddCompatChips(titleRow, m)
+        If m.ReplacedBy.Length > 0 Then
+            titleRow.Children.Add(MakeChip("已被取代", "BrushWarn"))
+        End If
+        If m.BepInExMin.Length > 0 AndAlso Not ModBepInEx.MeetsMin(ModMain.Game, m.BepInExMin) Then
+            titleRow.Children.Add(MakeChip("需 BepInEx " & m.BepInExMin, "BrushWarn"))
+        End If
         left.Children.Add(titleRow)
 
         Dim meta As New TextBlock()
@@ -568,7 +712,7 @@ Public Class PageOnline
         meta.SetResourceReference(TextBlock.ForegroundProperty, "BrushSub")
         Dim parts As New List(Of String)()
         If Not String.IsNullOrEmpty(m.Author) Then parts.Add("作者 " & m.Author)
-        If Not String.IsNullOrEmpty(m.Category) Then parts.Add(m.Category)
+        If Not String.IsNullOrEmpty(m.Category) Then parts.Add(CatText(m.Category))
         If m.Source = OnlineSource.GameBanana Then
             parts.Add("浏览 " & FormatCount(m.Downloads))
         ElseIf m.Source = OnlineSource.Community AndAlso m.Downloads <= 0 Then
@@ -582,8 +726,10 @@ Public Class PageOnline
         meta.Text = String.Join("　·　", parts.ToArray())
         left.Children.Add(meta)
 
+        Dim sumBlock As TextBlock = Nothing
         If Not String.IsNullOrEmpty(m.Summary) Then
             Dim sum2 As New TextBlock()
+            sumBlock = sum2
             sum2.Text = m.Summary
             sum2.FontSize = 12
             sum2.TextWrapping = TextWrapping.Wrap
@@ -592,6 +738,16 @@ Public Class PageOnline
             sum2.SetResourceReference(TextBlock.ForegroundProperty, "BrushSub")
             left.Children.Add(sum2)
         End If
+
+        ' 译文行（点「译」后显示）
+        Dim transText As New TextBlock()
+        transText.FontSize = 12
+        transText.TextWrapping = TextWrapping.Wrap
+        transText.Margin = New Thickness(0, 3, 0, 0)
+        transText.MaxHeight = 46
+        transText.Visibility = Visibility.Collapsed
+        transText.SetResourceReference(TextBlock.ForegroundProperty, "BrushAccent")
+        left.Children.Add(transText)
         g.Children.Add(left)
 
         Dim actions As New StackPanel()
@@ -599,10 +755,27 @@ Public Class PageOnline
         actions.VerticalAlignment = VerticalAlignment.Center
         Grid.SetColumn(actions, 1)
 
+        Dim installing As Boolean = _installingId.Length > 0 AndAlso
+                                    String.Equals(m.Id, _installingId, StringComparison.OrdinalIgnoreCase)
         Dim installedRef As ModInstallRef = Nothing
         Dim isInstalled As Boolean = m.Source = OnlineSource.Community AndAlso _installed.TryGetValue(m.Id, installedRef)
 
-        If isInstalled Then
+        If installing Then
+            ' 正在下载/安装这一行：显示进度态，不再是按钮
+            Dim busyChip As New Border()
+            busyChip.CornerRadius = New CornerRadius(4)
+            busyChip.Padding = New Thickness(8, 4, 8, 4)
+            busyChip.MinWidth = 92
+            busyChip.SetResourceReference(Border.BackgroundProperty, "BrushAccentSoft")
+            Dim busyText As New TextBlock()
+            busyText.FontSize = 12
+            busyText.HorizontalAlignment = HorizontalAlignment.Center
+            busyText.SetResourceReference(TextBlock.ForegroundProperty, "BrushAccent")
+            busyText.FontWeight = FontWeights.SemiBold
+            busyText.Text = "安装中…"
+            busyChip.Child = busyText
+            actions.Children.Add(busyChip)
+        ElseIf isInstalled Then
             ' 已装过：显示绿色「已安装」，不再是按钮
             Dim done As New Border()
             done.CornerRadius = New CornerRadius(4)
@@ -628,6 +801,18 @@ Public Class PageOnline
             btnInstall.IsEnabled = m.HasFiles
             AddHandler btnInstall.Click, Sub(s As Object, e As RoutedEventArgs) InstallMod(m)
             actions.Children.Add(btnInstall)
+        End If
+
+        If ModTrans.Enabled() Then
+            Dim btnTrans As New Button()
+            btnTrans.Content = "译"
+            btnTrans.Style = CType(Application.Current.Resources("BtnGhost"), Style)
+            btnTrans.Margin = New Thickness(4, 0, 0, 0)
+            btnTrans.ToolTip = "把名称和简介翻成中文，再点一次切回原文"
+            AddHandler btnTrans.Click, Sub(s3 As Object, e3 As RoutedEventArgs)
+                                           TranslateRow(m, transText, btnTrans)
+                                       End Sub
+            actions.Children.Add(btnTrans)
         End If
 
         Dim btnPage As New Button()
@@ -705,7 +890,38 @@ Public Class PageOnline
             MyMsg.Info(FormMain.Current, "先选游戏目录", "回到「主页」选择包含 CasualtiesUnknown.exe 的文件夹，再回来下载。")
             Return
         End If
+        ' 索引标记了 replaced_by：提醒用户改用新条目
+        If m.ReplacedBy.Length > 0 Then
+            Dim goOn As Boolean = MyMsg.Confirm(FormMain.Current, "这个条目已被取代",
+                                                 "「" & m.Name & "」已被新条目取代（id：" & m.ReplacedBy & "）。" & vbCrLf & vbCrLf &
+                                                 "建议改用它，作者一般不再更新这个版本。仍然安装吗？", "仍然安装", "去找新的")
+            If Not goOn Then Return
+        End If
+
+        ' 检查 BepInEx 版本要求（索引里的 bepinex_min）
+        If m.BepInExMin.Length > 0 AndAlso Not ModBepInEx.MeetsMin(ModMain.Game, m.BepInExMin) Then
+            Dim ask As Boolean = MyMsg.Confirm(FormMain.Current, "需要的 BepInEx 版本更高",
+                                                "「" & m.Name & "」要求 BepInEx ≥ " & m.BepInExMin & "，" & vbCrLf &
+                                                "你现在装的是 " & ModBepInEx.InstalledVersion(ModMain.Game) & "。" & vbCrLf & vbCrLf &
+                                                "建议先去「主页」把 BepInEx 装/更新到最新，再回来安装。" & vbCrLf &
+                                                "仍然继续安装吗？", "仍然安装", "先去更新")
+            If Not ask Then
+                Dim fm As FormMain = FormMain.Current
+                If fm IsNot Nothing Then fm.GoToPage(0)
+                Return
+            End If
+        End If
+
+        ' 免 Key 浏览：直接尝试自动下载；需要登录才弹窗口
+        If m.Source = OnlineSource.Nexus Then
+            OpenNexusWeb(m)
+            MyHint.Show("正在尝试自动下载，需要登录时会弹窗", "warn")
+            Return
+        End If
+
         SetBusy(True)
+        _installingId = m.Id
+        BuildRows()
         SetStatus("正在读取「" & m.Name & "」的文件…")
         Dim game As GameInfo = ModMain.Game
         Dim item As OnlineMod = m
@@ -791,11 +1007,27 @@ Public Class PageOnline
                          End If
 
                          Ui(Sub() SetStatus("下载完成，正在安装…"))
+                         ' 重装同一个模组时先清掉旧的那份，避免 plugins 里堆出「可见陷阱 (2)(3)…」
+                         Dim previous As ModInstallRef = ModInstalls.Find(item.Id)
+                         If previous IsNot Nothing AndAlso Not String.IsNullOrEmpty(previous.Target) Then
+                             Try
+                                 If ModInstalls.TargetIsPluginsRoot(previous.Target) Then
+                                     ' 平铺安装：只能删这条记录自己写过的文件，整个 plugins 不能动
+                                     Dim removed As Integer = ModInstalls.DeleteOwnedFiles(previous)
+                                     ModBase.LogInfo("重装前已移除旧的平铺文件：" & removed & " 个")
+                                 ElseIf IO.Directory.Exists(previous.Target) OrElse IO.File.Exists(previous.Target) Then
+                                     ModPlugins.DeleteEntry(game.PluginsDir, previous.Target)
+                                     ModBase.LogInfo("重装前已移除旧版本：" & previous.Target)
+                                 End If
+                             Catch ex As Exception
+                                 ModBase.LogWarn("移除旧版本失败（继续安装）：" & ex.Message)
+                             End Try
+                         End If
                          Dim result As ArchiveInstallResult
                          If isDll Then
-                             result = ModArchive.InstallSingleFile(game, target, item.Name, dl.FileName)
+                             result = ModArchive.InstallSingleFile(game, target, item.Name, dl.FileName, item.Id)
                          Else
-                             result = ModArchive.InstallArchive(game, target, item.Name)
+                             result = ModArchive.InstallArchive(game, target, item.Name, item.Id)
                          End If
                          Ui(Sub()
                                 ' 记账：之后「模组 → 检查更新」靠这个判断版本
@@ -803,7 +1035,9 @@ Public Class PageOnline
                                     ModInstalls.Record(New ModInstallRef With {
                                         .Id = item.Id, .Source = "community", .Name = item.Name,
                                         .Version = item.Version, .Sha256 = If(dl.Sha256, ""),
-                                        .Kind = "folder", .Target = result.TargetDir,
+                                        .Kind = If(ModInstalls.TargetIsPluginsRoot(result.TargetDir), "flat", "folder"),
+                                        .Target = result.TargetDir,
+                                        .Files = ModArchive.RelativeFileList(game.Dir, result.Files),
                                         .InstalledAt = DateTime.Now.ToString("yyyy-MM-dd")})
                                 End If
                                 SetStatus("装好了：" & result.Written & " 个文件 · " & result.Message, "ok")
@@ -817,8 +1051,15 @@ Public Class PageOnline
                          Ui(Sub()
                                 SetStatus(ex.Message, "error")
                                 If ex.Status = 403 Then
-                                    OpenUrl(item.PageUrl)
-                                    MyHint.Show("免费账号不能直连下载，已帮你打开网页", "warn")
+                                    ' Nexus 只给 Premium 账号 API 直链；免费账号要人到网页上点
+                                    OpenNexusWeb(item)
+                                    MyMsg.Info(FormMain.Current, "Nexus 不给免费账号直链",
+                                               "这是 N 网的限制，不是 Key 填错了：" & vbCrLf &
+                                               "· API 直链只发给 Premium 账号（401/403 都是这个原因）" & vbCrLf & vbCrLf &
+                                               "已经帮你打开这个模组的「Files 文件页」，可以：" & vbCrLf &
+                                               "1. 点 Mod Manager Download（如果你装过 MO2/Vortex），或" & vbCrLf &
+                                               "2. 点 Slow Download 下载（免费账号等 5 秒）" & vbCrLf &
+                                               "3. 下好的文件直接拖进本窗口，会自动解压安装")
                                 End If
                             End Sub)
                      Catch ex As BananaException
@@ -827,7 +1068,11 @@ Public Class PageOnline
                          ModBase.LogError("在线安装失败：" & ex.ToString())
                          Ui(Sub() SetStatus(ModBase.FriendlyException(ex), "error"))
                      Finally
-                         Ui(Sub() SetBusy(False))
+                         Ui(Sub()
+                                _installingId = ""
+                                SetBusy(False)
+                                BuildRows()
+                            End Sub)
                      End Try
                  End Sub)
     End Sub
@@ -908,7 +1153,7 @@ Public Class PageOnline
             ' Nexus 没有站内搜索接口：只做本地过滤，并说清楚
             _keyword = ""
             BuildRows()
-            SetStatus("Nexus 的接口没有搜索，这里只在已加载的 " & _mods.Count & " 个里过滤；找更多请点「打开 N 网」搜索。", "warn")
+            SetStatus("正在 Nexus 搜索「" & kw & "」…")
             Return
         End If
         If kw.Length < 2 Then
@@ -920,67 +1165,6 @@ Public Class PageOnline
         LoadPage(True)
     End Sub
 
-    Private Sub BtnSaveKey_Click(sender As Object, e As RoutedEventArgs)
-        Dim k As String = If(TxtKey.Password, "").Trim()
-        If k.Length = 0 Then
-            MyHint.Show("先把 Key 填进去", "warn")
-            Return
-        End If
-        Try
-            ModNexus.SaveKey(k)
-            TxtKey.Password = ""
-            UpdateKeyState()
-            SetBusy(True)
-            SetStatus("正在验证 API Key…")
-            Task.Run(Sub()
-                         Try
-                             Dim page As OnlinePage = ModOnline.FetchPage(OnlineSource.Nexus, _sortIndex, 1)
-                             Ui(Sub()
-                                    _mods = page.Items
-                                    _total = page.Total
-                                    _complete = True
-                                    _nextPage = 2
-                                    _loadedOnce = True
-                                    BuildRows()
-                                    SetStatus("Key 可用，已拉取 " & page.Items.Count & " 个模组", "ok")
-                                    MyHint.Show("连接成功", "ok")
-                                End Sub)
-                         Catch ex As Exception
-                             Ui(Sub()
-                                    SetStatus(ModBase.FriendlyException(ex), "error")
-                                    MyMsg.Info(FormMain.Current, "Key 好像不对", ModBase.FriendlyException(ex))
-                                End Sub)
-                         Finally
-                             Ui(Sub() SetBusy(False))
-                         End Try
-                     End Sub)
-        Catch ex As Exception
-            SetStatus("保存 Key 失败：" & ModBase.FriendlyException(ex), "error")
-            SetBusy(False)
-        End Try
-    End Sub
-
-    Private Sub BtnClearKey_Click(sender As Object, e As RoutedEventArgs)
-        If Not MyMsg.Confirm(FormMain.Current, "清除 API Key", "清除后需要重新填写才能浏览 Nexus 模组。确定吗？", "清除", "取消") Then Return
-        ModNexus.ClearKey()
-        _mods.Clear()
-        _loadedOnce = False
-        BuildRows()
-        UpdateKeyState()
-        SetStatus("已清除 API Key")
-        ShowEmpty("已清除 Key", "想继续浏览 Nexus 就重新填一个；或者切到 GameBanana，免账号直连下载。")
-    End Sub
-
-    Private Sub BtnGetKey_Click(sender As Object, e As RoutedEventArgs)
-        OpenUrl(ModNexus.KeyPageUrl)
-        MyMsg.Info(FormMain.Current, "怎么拿 API Key",
-                   "1. 打开刚弹出的网页（没弹出来就手动打开 Nexus，登录）" & vbCrLf &
-                   "2. Account Settings → API Access → 生成 Personal API Key" & vbCrLf &
-                   "3. 复制那串字符，粘贴到本页输入框，点「保存并连接」" & vbCrLf & vbCrLf &
-                   "提醒：Nexus 免费账号不能用 API 直连下载（官方限制），只能浏览 + 打开网页下载；" & vbCrLf &
-                   "一键下载安装需要 Premium。不想折腾就用 GameBanana。" & vbCrLf & vbCrLf &
-                   "Key 只存在本机（加密），工具只调用读取接口。")
-    End Sub
 
     Private Sub BtnSite_Click(sender As Object, e As RoutedEventArgs)
         Select Case _source
@@ -1020,4 +1204,82 @@ Public Class PageOnline
         ChangeSort(2)
     End Sub
 
+
+    ''' <summary>用内嵌 WebView2 打开模组的 Files 页，用户点下载后自动接管并安装。</summary>
+    Private Sub OpenNexusWeb(item As OnlineMod)
+        Dim modName As String = item.Name
+        Dim modId As String = item.Id
+        Dim game As GameInfo = ModMain.Game
+        Dim targetUrl As String = ModNexus.FilesTabUrl(modId)
+
+        Dim callback As New Func(Of String, Boolean)(
+            Function(path As String) As Boolean
+                Try
+                    Dim res As ArchiveInstallResult
+                    If IO.Path.GetExtension(path).Equals(".dll", StringComparison.OrdinalIgnoreCase) Then
+                        res = ModArchive.InstallSingleFile(game, path, modName, IO.Path.GetFileName(path), modId)
+                    Else
+                        res = ModArchive.InstallArchive(game, path, modName, modId)
+                    End If
+                    ModBase.LogInfo("网页下载安装：" & modName & "，" & res.Written & " 个文件")
+                    Dispatcher.BeginInvoke(Sub()
+                                               BuildRows()
+                                               Dim fm As FormMain = FormMain.Current
+                                               If fm IsNot Nothing Then fm.RefreshAll()
+                                           End Sub)
+                    Return True
+                Catch ex As Exception
+                    ModBase.LogWarn("网页下载安装失败：" & ex.Message)
+                    Return False
+                End Try
+            End Function)
+
+        Try
+            Dim w As New WinNexusWeb(targetUrl, modName, callback)
+            Dim ownerWin As Window = FormMain.Current
+            If ownerWin IsNot Nothing Then w.Owner = ownerWin
+            w.Show()
+        Catch ex As Exception
+            ModBase.LogWarn("内嵌浏览器打不开，改用系统浏览器：" & ex.Message)
+            OpenUrl(targetUrl)
+            MyHint.Show("内嵌浏览器打不开，已用系统浏览器打开网页", "warn")
+        End Try
+    End Sub
+
+    ''' <summary>翻译当前行的名称+简介（有缓存，不会重复请求）。</summary>
+    Private Sub TranslateRow(m As OnlineMod, transText As TextBlock, btn As Button)
+        If transText Is Nothing Then Return
+        If transText.Visibility = Visibility.Visible Then
+            transText.Visibility = Visibility.Collapsed
+            btn.Content = "译"
+            Return
+        End If
+        btn.IsEnabled = False
+        btn.Content = "…"
+        Dim srcName As String = m.Name
+        Dim srcSummary As String = m.Summary
+        Task.Run(Sub()
+                     Try
+                         Dim zhName As String = ModTrans.Translate(srcName)
+                         Dim zhSum As String = ""
+                         If Not String.IsNullOrWhiteSpace(srcSummary) Then zhSum = ModTrans.Translate(srcSummary)
+                         Ui(Sub()
+                                Dim sb As New TextBlock()
+                                Dim parts As New List(Of String)()
+                                If zhName.Length > 0 Then parts.Add(zhName)
+                                If zhSum.Length > 0 Then parts.Add(zhSum)
+                                transText.Text = String.Join(vbCrLf, parts.ToArray())
+                                transText.Visibility = Visibility.Visible
+                                btn.Content = "中文"
+                                btn.IsEnabled = True
+                            End Sub)
+                     Catch ex As Exception
+                         Ui(Sub()
+                                btn.Content = "译"
+                                btn.IsEnabled = True
+                                MyHint.Show("翻译失败：" & ModBase.FriendlyException(ex), "warn")
+                            End Sub)
+                     End Try
+                 End Sub)
+    End Sub
 End Class

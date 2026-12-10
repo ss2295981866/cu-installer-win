@@ -1,4 +1,4 @@
-Imports System.IO
+﻿Imports System.IO
 Imports System.IO.Compression
 Imports System.Text
 Imports System.Text.RegularExpressions
@@ -181,6 +181,11 @@ Public Module ModBepInEx
         End Using
 
         WriteMarker(game)
+        ' 顺带装上「注入记录」插件（用户能自查模组有没有生效）
+        Try
+            If InstallReporter(game) Then count += 1
+        Catch ex2 As Exception
+        End Try
         ModBase.LogInfo("BepInEx 安装完成，共写入 " & count & " 个条目到 " & game.Dir)
         Return count
     End Function
@@ -212,4 +217,71 @@ Public Module ModBepInEx
         End Select
     End Function
 
+
+    ''' <summary>当前已装的 BepInEx 是否满足模组要求的最低版本（空要求视为满足）。</summary>
+    Public Function MeetsMin(game As GameInfo, minVersion As String) As Boolean
+        If String.IsNullOrWhiteSpace(minVersion) Then Return True
+        If game Is Nothing OrElse Not game.IsValid Then Return False
+        If Not IsInstalled(game) Then Return False
+        Return CompareVersion(InstalledVersion(game), minVersion) >= 0
+    End Function
+
+    ''' <summary>官方 BepInEx 压缩包下载地址（x64）。</summary>
+    Public Const DownloadUrl As String = "https://github.com/BepInEx/BepInEx/releases/download/v5.4.23.6/BepInEx_win_x64_5.4.23.6.zip"
+
+    ''' <summary>本地没有 bepinex.zip 时，从 GitHub 下载到 Resources 目录。</summary>
+    Public Function DownloadPackage(progress As Action(Of Long, Long, String)) As String
+        Dim dir As String = Path.Combine(ModBase.AppDir(), "Resources")
+        If Not IO.Directory.Exists(dir) Then IO.Directory.CreateDirectory(dir)
+        Dim target As String = Path.Combine(dir, "bepinex.zip")
+        Dim tmp As String = target & ".part"
+        Using wc As New Net.WebClient()
+            wc.Headers("User-Agent") = "CUInstaller/1.5"
+            If progress IsNot Nothing Then
+                AddHandler wc.DownloadProgressChanged,
+                    Sub(s As Object, e As Net.DownloadProgressChangedEventArgs)
+                        Try
+                            progress(e.BytesReceived, e.TotalBytesToReceive, "BepInEx")
+                        Catch ex As Exception
+                        End Try
+                    End Sub
+            End If
+            wc.DownloadFile(New Uri(DownloadUrl), tmp)
+        End Using
+        If IO.File.Exists(target) Then IO.File.Delete(target)
+        IO.File.Move(tmp, target)
+        ModBase.LogInfo("已从 GitHub 下载 BepInEx：" & target)
+        Return target
+    End Function
+
+    ''' <summary>注入记录插件的 dll 位置（优先 Resources，其次程序目录）。</summary>
+    Public Function ReporterSourcePath() As String
+        For Each p As String In New String() {
+            Path.Combine(Path.Combine(ModBase.AppDir(), "Resources"), "CUInjectReporter.dll"),
+            Path.Combine(ModBase.AppDir(), "CUInjectReporter.dll")
+        }
+            If File.Exists(p) Then Return p
+        Next
+        Return ""
+    End Function
+
+    ''' <summary>把注入记录插件装进 plugins\cu-injectreporter\，返回是否成功。</summary>
+    Public Function InstallReporter(game As GameInfo) As Boolean
+        Try
+            If game Is Nothing OrElse Not game.HasDir Then Return False
+            Dim src As String = ReporterSourcePath()
+            If src.Length = 0 Then
+                ModBase.LogWarn("没找到 CUInjectReporter.dll，跳过注入记录插件")
+                Return False
+            End If
+            Dim dir As String = Path.Combine(game.PluginsDir, "cu-injectreporter")
+            Directory.CreateDirectory(dir)
+            File.Copy(src, Path.Combine(dir, "CUInjectReporter.dll"), True)
+            ModBase.LogInfo("已安装注入记录插件：" & dir)
+            Return True
+        Catch ex As Exception
+            ModBase.LogWarn("安装注入记录插件失败：" & ex.Message)
+            Return False
+        End Try
+    End Function
 End Module

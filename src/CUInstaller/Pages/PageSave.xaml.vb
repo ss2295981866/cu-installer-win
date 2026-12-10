@@ -18,6 +18,8 @@ Public Class PageSave
         If ListBackups Is Nothing Then Return
         ListBackups.Children.Clear()
 
+        RefreshSlots()
+
         Dim g As GameInfo = ModMain.Game
         Dim hasSlots As Boolean = g IsNot Nothing AndAlso g.HasDir AndAlso IO.Directory.Exists(g.SlotsDir) AndAlso HasFiles(g.SlotsDir)
         Dim hasSv As Boolean = IO.File.Exists(ModGame.LocalLowSavePath())
@@ -46,6 +48,143 @@ Public Class PageSave
             PanelEmpty.Visibility = Visibility.Collapsed
         End If
     End Sub
+
+    ''' <summary>存档状态：一行一个存档，点「详情」看具体数据。</summary>
+    Private Sub RefreshSlots()
+        If PanelSlots Is Nothing Then Return
+        PanelSlots.Children.Clear()
+
+        Dim slots As List(Of SaveSlotInfo)
+        Try
+            slots = ModSaveMeta.Scan()
+        Catch ex As Exception
+            ModBase.LogWarn("扫描存档失败：" & ex.Message)
+            slots = New List(Of SaveSlotInfo)()
+        End Try
+
+        If slots.Count = 0 Then
+            Dim hint As New TextBlock()
+            hint.Text = "没找到存档文件。进游戏存一次档，或者确认游戏目录 / 用户目录对不对。"
+            hint.Style = CType(Application.Current.Resources("TxtSub"), Style)
+            hint.Margin = New Thickness(2, 6, 0, 0)
+            PanelSlots.Children.Add(hint)
+            Return
+        End If
+
+        For Each s As SaveSlotInfo In slots
+            PanelSlots.Children.Add(BuildSlotRow(s))
+        Next
+    End Sub
+
+    Private Function BuildSlotRow(s As SaveSlotInfo) As FrameworkElement
+        Dim card As New MyCard()
+        card.Padding = New Thickness(12, 9, 12, 9)
+        card.Margin = New Thickness(0, 0, 0, 6)
+
+        Dim g As New Grid()
+        g.ColumnDefinitions.Add(New ColumnDefinition With {.Width = New GridLength(1, GridUnitType.Star)})
+        g.ColumnDefinitions.Add(New ColumnDefinition With {.Width = GridLength.Auto})
+
+        Dim left As New StackPanel()
+
+        Dim titleRow As New StackPanel()
+        titleRow.Orientation = Orientation.Horizontal
+        Dim title As New TextBlock()
+        title.Text = s.DisplayName()
+        title.FontWeight = FontWeights.SemiBold
+        title.VerticalAlignment = VerticalAlignment.Center
+        titleRow.Children.Add(title)
+        If s.Kind.Equals("save", StringComparison.OrdinalIgnoreCase) Then titleRow.Children.Add(MakeChip("当前存档", "BrushAccent", "BrushAccentSoft"))
+        If s.Kind.Equals("autosave", StringComparison.OrdinalIgnoreCase) Then titleRow.Children.Add(MakeChip("自动", "BrushSub", "BrushHover"))
+        If s.Multiplayer Then titleRow.Children.Add(MakeChip("多人", "BrushSub", "BrushHover"))
+        If s.Cheated Then titleRow.Children.Add(MakeChip("作弊", "BrushWarn", "BrushHover"))
+        If s.ParseError.Length > 0 Then titleRow.Children.Add(MakeChip("解析异常", "BrushWarn", "BrushHover"))
+        left.Children.Add(titleRow)
+
+        Dim sub_ As New TextBlock()
+        sub_.FontSize = 11
+        sub_.Margin = New Thickness(0, 3, 0, 0)
+        sub_.TextTrimming = TextTrimming.CharacterEllipsis
+        sub_.SetResourceReference(TextBlock.ForegroundProperty, "BrushSub")
+        Dim bits As New List(Of String)()
+        If s.LocationName.Length > 0 Then bits.Add(s.LocationName)
+        If s.BiomeIndex >= 0 Then bits.Add(ModLayerNames.Compact(s.BiomeIndex))
+        If s.SeedInput.Length > 0 Then bits.Add("种子 " & s.SeedInput)
+        If s.IgtSeconds > 0 Then bits.Add("游戏内 " & ModSaveMeta.HumanDuration(s.IgtSeconds))
+        bits.Add(ModBase.HumanSize(s.SizeBytes))
+        If s.LastWrite > DateTime.MinValue Then bits.Add(s.LastWrite.ToString("MM-dd HH:mm"))
+        sub_.Text = String.Join("　·　", bits.ToArray())
+        left.Children.Add(sub_)
+        g.Children.Add(left)
+
+        Dim actions As New StackPanel()
+        actions.Orientation = Orientation.Horizontal
+        actions.VerticalAlignment = VerticalAlignment.Center
+        Grid.SetColumn(actions, 1)
+
+        Dim btnDetail As New Button()
+        btnDetail.Content = "详情"
+        btnDetail.Style = CType(Application.Current.Resources("BtnSmall"), Style)
+        btnDetail.MinWidth = 58
+        AddHandler btnDetail.Click, Sub(sender As Object, e As RoutedEventArgs) ShowDetail(s)
+        actions.Children.Add(btnDetail)
+
+        Dim btnBackupOne As New Button()
+        btnBackupOne.Content = "备份"
+        btnBackupOne.Style = CType(Application.Current.Resources("BtnGhost"), Style)
+        btnBackupOne.Margin = New Thickness(4, 0, 0, 0)
+        btnBackupOne.ToolTip = "只备份这一份存档（含 .meta / .json）"
+        Dim captured As SaveSlotInfo = s
+        AddHandler btnBackupOne.Click, Sub(sender As Object, e As RoutedEventArgs) BackupOne(captured)
+        actions.Children.Add(btnBackupOne)
+
+        Dim btnOpen As New Button()
+        btnOpen.Content = "定位"
+        btnOpen.Style = CType(Application.Current.Resources("BtnGhost"), Style)
+        btnOpen.Margin = New Thickness(4, 0, 0, 0)
+        AddHandler btnOpen.Click, Sub(sender As Object, e As RoutedEventArgs) ModBase.OpenInExplorer(s.FilePath)
+        actions.Children.Add(btnOpen)
+
+        g.Children.Add(actions)
+        card.Child = g
+        Return card
+    End Function
+
+    ''' <summary>单独备份这一份存档。</summary>
+    Private Sub BackupOne(s As SaveSlotInfo)
+        Try
+            Dim dir As String = ModSave.BackupOneSave(s)
+            MyHint.Show("已备份 " & s.FileName & " → " & IO.Path.GetFileName(dir), "ok")
+            RefreshPage()
+        Catch ex As Exception
+            ShowError("备份这份存档失败", ex)
+        End Try
+    End Sub
+
+    Private Sub ShowDetail(s As SaveSlotInfo)
+        Try
+            Dim w As New WinSaveDetail(s)
+            w.Owner = FormMain.Current
+            w.ShowDialog()
+        Catch ex As Exception
+            ShowError("打开存档详情失败", ex)
+        End Try
+    End Sub
+
+    Private Shared Function MakeChip(text As String, fgKey As String, bgKey As String) As FrameworkElement
+        Dim b As New Border()
+        b.CornerRadius = New CornerRadius(4)
+        b.Padding = New Thickness(6, 1, 6, 1)
+        b.Margin = New Thickness(8, 0, 0, 0)
+        b.VerticalAlignment = VerticalAlignment.Center
+        b.SetResourceReference(Border.BackgroundProperty, bgKey)
+        Dim t As New TextBlock()
+        t.FontSize = 10
+        t.Text = text
+        t.SetResourceReference(TextBlock.ForegroundProperty, fgKey)
+        b.Child = t
+        Return b
+    End Function
 
     Private Function HasFiles(dir As String) As Boolean
         Try

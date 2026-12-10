@@ -5,6 +5,8 @@ Public Class UpdateApplyResult
     Public Property BackedUp As Integer = 0
     Public Property Target As String = ""
     Public Property Message As String = ""
+    ''' <summary>本次实际写下的文件（绝对路径），用于平铺安装补台账。</summary>
+    Public Property WrittenFiles As New List(Of String)()
 End Class
 
 ''' <summary>
@@ -33,8 +35,30 @@ Public Module ModUpdater
         Return backed
     End Function
 
-    ''' <summary>目标目录里现有 dll 是不是都处于禁用（.disabled）状态。</summary>
-    Private Function WasDisabled(folder As String) As Boolean
+    ''' <summary>
+    ''' 这个模组现在的 dll 是不是都处于禁用（.disabled）状态。
+    ''' 平铺安装时 Target 是 plugins 根，必须按台账记录的「属于它的文件」判断，
+    ''' 否则会把别的模组的 dll 算进来，导致禁用状态判断永远错。
+    ''' </summary>
+    Private Function WasDisabled(ref As ModInstallRef, folder As String) As Boolean
+        If ModInstalls.TargetIsPluginsRoot(folder) Then
+            Try
+                Dim act As Integer = 0
+                Dim dis As Integer = 0
+                For Each p As String In ModInstalls.OwnedPaths(ref)
+                    If p.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase) Then Continue For
+                    If Not p.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) Then Continue For
+                    If File.Exists(p & ".disabled") Then
+                        dis += 1
+                    ElseIf File.Exists(p) Then
+                        act += 1
+                    End If
+                Next
+                Return act = 0 AndAlso dis > 0
+            Catch ex As Exception
+                Return False
+            End Try
+        End If
         Try
             Dim act As Integer = 0
             Dim dis As Integer = 0
@@ -65,7 +89,8 @@ Public Module ModUpdater
             If Not Directory.Exists(parent) Then Throw New IOException("安装目录不存在：" & target)
             Directory.CreateDirectory(target)
         End If
-        Dim keepDisabled As Boolean = WasDisabled(target)
+        Dim keepDisabled As Boolean = WasDisabled(ref, target)
+        Dim flat As Boolean = ModInstalls.TargetIsPluginsRoot(target)
         Dim backup As String = BackupDirFor(displayName)
         result.Target = target
 
@@ -96,6 +121,7 @@ Public Module ModUpdater
             Dim dest As String = Path.Combine(target, If(isSingle, singleName, Path.GetFileName(srcDll)))
             If PlaceFile(srcDll, dest, backup) Then result.BackedUp += 1
             result.Written += 1
+            result.WrittenFiles.Add(dest)
             ' 原来禁用的，替换后继续禁用
             If keepDisabled AndAlso Not dest.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase) Then
                 Dim dis1 As String = dest & ".disabled"
@@ -104,8 +130,11 @@ Public Module ModUpdater
             End If
         Next
 
-        ' 单 dll 更新：老版本可能叫别的名字，替换后把同目录里多出来的旧 dll 收走，避免出现两份
-        If isSingle Then
+        ' 单 dll 更新：老版本可能叫别的名字，替换后把同目录里多出来的旧 dll 收走，避免出现两份。
+        ' 但平铺安装的 target 就是 plugins 根——这里绝不能扫，否则会把别的模组的 dll 收走。
+        If isSingle AndAlso flat Then
+            ModBase.LogInfo("平铺安装的单 dll 更新：跳过旧 dll 清理（plugins 根下还有别的模组）")
+        ElseIf isSingle Then
             Try
                 For Each oldFile As String In Directory.GetFiles(target, "*.dll*", SearchOption.TopDirectoryOnly)
                     Dim oldName As String = Path.GetFileName(oldFile)

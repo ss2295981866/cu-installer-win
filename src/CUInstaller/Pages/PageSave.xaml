@@ -5,7 +5,6 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -29,19 +28,33 @@
             </StackPanel>
         </c:MyCard>
 
-        <TextBlock x:Name="LabSummary" Grid.Row="1" Style="{StaticResource TxtSub}" Margin="0,0,0,8" />
-
-        <Grid Grid.Row="2">
-            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel x:Name="ListBackups" />
-            </ScrollViewer>
-            <StackPanel x:Name="PanelEmpty" VerticalAlignment="Center" HorizontalAlignment="Center"
-                        Visibility="Collapsed">
-                <TextBlock x:Name="LabEmptyTitle" FontSize="14" HorizontalAlignment="Center"
-                           Foreground="{DynamicResource BrushSub}" />
-                <TextBlock x:Name="LabEmptyHint" Style="{StaticResource TxtSub}" Margin="0,6,0,0"
-                           HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="460" />
-            </StackPanel>
-        </Grid>
+        <TabControl Grid.Row="1" Background="Transparent" BorderThickness="0">
+            <TabItem Header="存档状态">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,8,0,0">
+                    <StackPanel x:Name="PanelSlots" />
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="备份历史">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <TextBlock x:Name="LabSummary" Grid.Row="0" Style="{StaticResource TxtSub}" Margin="0,8,0,8" />
+                    <Grid Grid.Row="1">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel x:Name="ListBackups" />
+                        </ScrollViewer>
+                        <StackPanel x:Name="PanelEmpty" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                    Visibility="Collapsed">
+                            <TextBlock x:Name="LabEmptyTitle" FontSize="14" HorizontalAlignment="Center"
+                                       Foreground="{DynamicResource BrushSub}" />
+                            <TextBlock x:Name="LabEmptyHint" Style="{StaticResource TxtSub}" Margin="0,6,0,0"
+                                       HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="460" />
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </TabItem>
+        </TabControl>
     </Grid>
 </c:PageBase>
