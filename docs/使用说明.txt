@@ -1,4 +1,4 @@
-CU Installer 1.5（Windows 版）
+CU Installer 1.5.1（Windows 版）
 未知伤亡（Casualties: Unknown）安装与模组管理工具
 作者：若白令狐　·　MIT 许可　·　免费开源，不含游戏本体
 

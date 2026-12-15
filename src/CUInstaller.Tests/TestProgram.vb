@@ -88,6 +88,7 @@ Public Module TestProgram
         Run("41", Sub() TestSaveEdit())
         Run("42", Sub() TestBackupOneSave())
         Run("43", Sub() TestKeyHash())
+        Run("44", Sub() TestRealSavesCompat())
         Console.WriteLine("")
         Console.WriteLine("结果：通过 " & _pass & " 项，失败 " & _fail & " 项，跳过 " & _skip & " 项")
         Return If(_fail = 0, 0, 1)
@@ -97,7 +98,7 @@ Public Module TestProgram
     Private Sub ProbeWriteAbility()
         Console.WriteLine("[0] 环境写权限探针")
         Dim roots As String() = New String() {
-            Path.Combine(Path.GetTempPath(), "cu-probe-" & Guid.NewGuid().ToString("N").Substring(0, 6)),
+            Path.Combine(Path.GetTempPath(), "cu-probe-" & System.Guid.NewGuid().ToString("N").Substring(0, 6)),
             Path.Combine(ModBase.AppDir(), "cu-probe"),
             Path.Combine(ModBase.DataDir(), "cu-probe"),
             Path.Combine(Path.GetDirectoryName(DefaultTestGameDir().TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)), "cu-probe")
@@ -371,7 +372,7 @@ Public Module TestProgram
     ' ---------- 7. BepInEx 安装 ----------
     Private Sub TestBepInEx()
         Console.WriteLine("[7] BepInEx 安装（解压内置 5.4.23.6）")
-        Dim tmp As String = Path.Combine(ModBase.AppDir(), "selftest-install-" & Guid.NewGuid().ToString("N").Substring(0, 8))
+        Dim tmp As String = Path.Combine(ModBase.AppDir(), "selftest-install-" & System.Guid.NewGuid().ToString("N").Substring(0, 8))
         Try
             Directory.CreateDirectory(tmp)
             File.WriteAllText(Path.Combine(tmp, ModGame.ExeName), "MZ fake")
@@ -623,7 +624,7 @@ Public Module TestProgram
     ' ---------- 14. 哈希校验与文件名 ----------
     Private Sub TestHashAndNames()
         Console.WriteLine("[14] 文件哈希校验与文件名解析")
-        Dim tmp As String = Path.Combine(ModBase.AppDir(), "selftest-hash-" & Guid.NewGuid().ToString("N").Substring(0, 6) & ".bin")
+        Dim tmp As String = Path.Combine(ModBase.AppDir(), "selftest-hash-" & System.Guid.NewGuid().ToString("N").Substring(0, 6) & ".bin")
         Try
             File.WriteAllText(tmp, "hello-cu")
             Dim expect As String = ""
@@ -2386,5 +2387,47 @@ Public Module TestProgram
         ' 重新加载后仍是已解锁
         Dim c2 As ModConfig = ModConfig.Load()
         Check("重新加载仍保持解锁", c2.SaveEditUnlocked(), "")
+    End Sub
+
+    ' ---------- 44. 真实存档兼容（可选）：新版本 GUID 存档也能打开/保存 ----------
+    Private Sub TestRealSavesCompat()
+        Console.WriteLine("[44] 真实存档兼容：用 CUINSTALLER_EXTRA_SAVE_DIR 指向的目录里的 .sv 逐一打开")
+        Dim dir As String = Environment.GetEnvironmentVariable("CUINSTALLER_EXTRA_SAVE_DIR")
+        If String.IsNullOrEmpty(dir) OrElse Not Directory.Exists(dir) Then
+            Console.WriteLine("  跳过（没有设置 CUINSTALLER_EXTRA_SAVE_DIR）")
+            Return
+        End If
+        Dim files As String() = Directory.GetFiles(dir, "*.sv")
+        Dim okCount As Integer = 0
+        For Each p As String In files
+            Try
+                Dim s As SaveEditSession = SaveEditSession.Open(p)
+                Check("打开 " & Path.GetFileName(p), s IsNot Nothing AndAlso s.Items.Count >= 0, s.Items.Count.ToString())
+                Check("  组件数 ≥ 物品数 " & Path.GetFileName(p), s.Comps.Count >= s.Items.Count, s.Comps.Count.ToString() & "/" & s.Items.Count)
+                okCount += 1
+            Catch ex As Exception
+                Check("打开 " & Path.GetFileName(p) & " 失败：" & ex.Message, False, "")
+            End Try
+        Next
+        Console.WriteLine("  共 " & okCount & "/" & files.Length & " 个存档可打开")
+        ' 再挑一个 GUID 存档做一次「改内存 → 保存 → 回读」往返
+        Dim guidFile As String = files.FirstOrDefault(Function(p) Path.GetFileName(p).Length = 39)
+        If Not String.IsNullOrEmpty(guidFile) Then
+            Dim tmp As String = Path.Combine(ModBase.DataDir(), "compat-" & System.Guid.NewGuid().ToString("N").Substring(0, 8) & ".sv")
+            Try
+                File.Copy(guidFile, tmp, True)
+                File.SetAttributes(tmp, FileAttributes.Normal)   ' 复制会带上只读属性，File.Replace 需要可写
+                Dim s As SaveEditSession = SaveEditSession.Open(tmp)
+                s.AddItem("flare", 0.8, "兼容测试", "", -1)
+                s.Save()
+                Dim s2 As SaveEditSession = SaveEditSession.Open(tmp)
+                Check("GUID 存档往返保存", s2.Items.Count = s.Items.Count, s2.Items.Count.ToString() & " vs " & s.Items.Count)
+                Check("  新物品写进去了", s2.Items.Any(Function(it) SaveEditSession.StrOf(it, "id") = "flare"), "")
+            Catch ex As Exception
+                Check("GUID 存档往返保存失败：" & ex.ToString(), False, "")
+            Finally
+                Try : File.Delete(tmp) : Catch : End Try
+            End Try
+        End If
     End Sub
 End Module

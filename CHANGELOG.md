@@ -1,4 +1,10 @@
 # 更新日志
+## 1.5.1（适配游戏 1.1.0）
+- **游戏 1.1.0 加了多存档位**：游戏把存档写成 `<GUID>.sv`（不再固定 save.sv），存档列表兼容并按「存档 MM-dd HH:mm:ss」显示；存档格式（body / limbs / items / itemComponents / runSettings 等）未变，打开、编辑、备份都正常（已用真实存档验证往返）
+- **物品表更新到 1.1.0**：新增「应急信号弹 flare」「烤熟的动物肉块 cookedanimalflesh」的中文名、图标与能力行；移除 1.1.0 已从 Item.SetupItems 删除的「加固绳索 reinforcedrope」（只是从可添加物品里移除，旧存档里的仍然能显示）
+- **本局设置**新增 `eldercount`（第 5 层主要威胁数量）原样显示，可改
+- **自检**：新增可选的「真实存档兼容」用例（设 `CUINSTALLER_EXTRA_SAVE_DIR` 时跑打开全部 .sv + GUID 存档保存往返），带该变量时 431 项全部通过，默认 415 项
+
 ## 1.5（开发中 · 未发布）
 
 ### 安全

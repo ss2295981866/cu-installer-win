@@ -24,6 +24,8 @@ for obj in res.objects:
             if pid in scripts:
                 mono_class[obj.path_id] = scripts[pid]
                 break
+# 1.1.0 起从 Item.SetupItems 移除、但 prefab 还在的物品（不该出现在物品列表里）
+REMOVED_IN_1_1_0 = {"reinforcedrope"}
 caps = {}
 allclasses = {}
 for obj in res.objects:
@@ -41,6 +43,8 @@ for obj in res.objects:
         pid = pair.component.path_id
         comps.append(mono_class.get(pid, ""))
     if "Item" not in comps:
+        continue
+    if name in REMOVED_IN_1_1_0:
         continue
     caps[name] = {
         "battery": "BatteryItem" in comps,

@@ -77,6 +77,7 @@ climbingrope	0	0	0
 clottingmush	0	0	0
 coffee	0	1	0
 combatpen	0	1	0
+cookedanimalflesh	0	0	0
 cookies	0	0	0
 craftingbottle	0	1	0
 crudecleaver	0	0	0
@@ -102,6 +103,7 @@ fentanyl	0	1	0
 filterstraw	0	0	0
 firestarter	0	0	0
 flammablepowder	0	0	0
+flare	0	0	0
 flashlight	1	0	0
 fleshchunk	0	0	0
 flexiglass	0	0	0
@@ -211,7 +213,6 @@ rangefinder	1	0	0
 rawcopper	0	0	0
 redfoliage	0	0	0
 regenerationchip	0	0	0
-reinforcedrope	0	0	0
 rejuvenationchip	0	0	0
 reliefcrystalshard	0	0	0
 rifle	0	0	0

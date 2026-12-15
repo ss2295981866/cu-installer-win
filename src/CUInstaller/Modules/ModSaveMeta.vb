@@ -109,6 +109,10 @@ Public Class SaveSlotInfo
         If Nickname IsNot Nothing AndAlso Nickname.Trim().Length > 0 Then Return Nickname.Trim()
         If Kind.Equals("autosave", StringComparison.OrdinalIgnoreCase) Then Return "自动存档"
         If Kind.Equals("save", StringComparison.OrdinalIgnoreCase) Then Return "当前存档"
+        ' 1.1.0 起游戏用 <GUID>.sv 做多存档位（没有 .meta/.json 伴随文件）
+        If Kind.Length = 36 AndAlso Kind.Chars(8) = "-"c AndAlso Kind.Chars(13) = "-"c Then
+            Return "存档 " & LastWrite.ToString("MM-dd HH:mm:ss")
+        End If
         Return FileName
     End Function
 End Class
